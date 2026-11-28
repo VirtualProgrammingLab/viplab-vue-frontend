@@ -1,19 +1,19 @@
 <script>
-import AceEditorComponent from "@/components/EditorComponent-Ace.vue";
+import AceEditorComponent from '@/components/EditorComponent-Ace.vue';
 
 export default {
-  name: "TemplateComponentEditor",
+  name: 'TemplateComponentEditor',
   components: { AceEditorComponent },
   props: {
     editorIdentifier: String,
     editorContent: Object,
   },
   methods: {
-    setEditorValue( event ) {
+    setEditorValue(event) {
       this.$emit('updated', event);
     },
-  }
-}
+  },
+};
 </script>
 
 <template>

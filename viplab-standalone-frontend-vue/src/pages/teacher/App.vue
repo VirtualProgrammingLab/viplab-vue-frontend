@@ -968,7 +968,6 @@
       <div class="teacher-section-wrap">
       <div class="group">
 
-
         <!-- Graphical View of Template -->
         <div class="dnd-window" id="drag-components-here" :key="signifyChange">
             <q-tabs v-model="selectedContentTab">
@@ -1204,15 +1203,11 @@
 </template>
 
 <script>
-import {Drag, Drop, DropList} from 'vue-easy-dnd';
+import { Drag, Drop, DropList } from 'vue-easy-dnd';
 
 // import Ace
 import base64url from 'base64url';
 import Ajv from 'ajv';
-import AceEditorComponent from '../../components/EditorComponent-Ace.vue';
-
-//import {biInfoCircle, biInfoCircleFill} from '@quasar/extras/bootstrap-icons';
-
 import {
   BIconBook,
   BIconCaretDownFill,
@@ -1225,12 +1220,15 @@ import {
   BIconX,
   BIconXCircle,
 } from 'bootstrap-icons-vue';
+import AceEditorComponent from '../../components/EditorComponent-Ace.vue';
+
+// import {biInfoCircle, biInfoCircleFill} from '@quasar/extras/bootstrap-icons';
 
 // for validation
 import ctSchema from './json-schema/computation-template-container.json';
 import parameterSchema from './json-schema/parameters.json';
 import commandlineArgumentsSchema from './json-schema/commandline-arguments.json';
-import TemplateComponentEditor from "@/pages/teacher/TemplateComponentEditor.vue";
+import TemplateComponentEditor from '@/pages/teacher/TemplateComponentEditor.vue';
 
 export default {
   name: 'Teacher',
@@ -1269,9 +1267,9 @@ export default {
       showCommands: false,
       showComponents: true,
       showConfiguration: true,
-      selectedComponentTab: "components",
-      selectedContentTab: "structure",
-      selectedConfigurationTab: "configuration",
+      selectedComponentTab: 'components',
+      selectedContentTab: 'structure',
+      selectedConfigurationTab: 'configuration',
       valueNumbers: new Map(),
       schema: ctSchema,
       paramSchema: parameterSchema,
@@ -1328,7 +1326,7 @@ export default {
   computed: {
     json: {
       get() {
-        //this.$forceUpdate();
+        // this.$forceUpdate();
         return this.$store.state.jsonTemplate;
       },
       set(newValue) {
@@ -1338,7 +1336,7 @@ export default {
     },
     token: {
       get() {
-        //this.$forceUpdate();
+        // this.$forceUpdate();
         return this.$store.state.token;
       },
       set(newValue) {
@@ -1347,7 +1345,7 @@ export default {
     },
     ws: {
       get() {
-        //this.$forceUpdate();
+        // this.$forceUpdate();
         return this.$store.state.ws;
       },
       set(newValue) {
@@ -1374,13 +1372,12 @@ export default {
       return this.computationTemplate.hasOwnProperty('parameters');
     },
     hasTemplateFiles() {
-      return this.computationTemplate.hasOwnProperty('files') &&
-        this.computationTemplate.files.length > 0;
+      return this.computationTemplate.hasOwnProperty('files')
+        && this.computationTemplate.files.length > 0;
     },
     hasTemplateFilePartsWithTemplate() {
-      return this.computationTemplate.hasOwnProperty('files') &&
-        this.computationTemplate.files.filter((file) =>
-        file.parts.filter((part) => part && part.access === 'template').length > 0).length > 0;
+      return this.computationTemplate.hasOwnProperty('files')
+        && this.computationTemplate.files.filter((file) => file.parts.filter((part) => part && part.access === 'template').length > 0).length > 0;
     },
     vModelInputFieldText: {
       get() {
@@ -1391,7 +1388,7 @@ export default {
       },
       set(val) {
         if (typeof this.selectedParameter !== 'undefined') {
-          this.selectedParameter.default[ 0] = base64url(val);
+          this.selectedParameter.default[0] = base64url(val);
           this.$forceUpdate();
         }
       },
@@ -1420,7 +1417,7 @@ export default {
         }
 
         if (typeof this.selectedParameter !== 'undefined') {
-          this.selectedParameter.default[0] =  newValue;
+          this.selectedParameter.default[0] = newValue;
         }
 
         if (newValue == null) {
@@ -1443,28 +1440,28 @@ export default {
       set(val) {
         // create objects (metadata, output, viewer) if not set yet
         if (typeof this.computationTemplate.metadata === 'undefined') {
-          this.computationTemplate['metadata'] = { };
+          this.computationTemplate.metadata = { };
         }
         if (typeof this.computationTemplate.metadata.output === 'undefined') {
-          this.computationTemplate.metadata['output'] =  { };
+          this.computationTemplate.metadata.output = { };
         }
         if (typeof this.computationTemplate.metadata.output.viewer === 'undefined') {
-          this.computationTemplate.metadata.output['viewer'] =  [];
+          this.computationTemplate.metadata.output.viewer = [];
         }
 
         // set viewer if the user wants to have special output formats
         if (val.length > 1 || (val.length === 1 && val[0] !== '')) {
           if (typeof this.computationTemplate.metadata.output.viewer !== 'undefined') {
-            this.computationTemplate.metadata.output['viewer'] = val;
+            this.computationTemplate.metadata.output.viewer = val;
           }
         // delete viewer-object if user doesn't want special formats
         } else {
-          delete this.computationTemplate.metadata.output['viewer'];
+          delete this.computationTemplate.metadata.output.viewer;
         }
 
         // delete metadata.output if empty
         if (typeof this.computationTemplate.metadata.output.viewer === 'undefined' && typeof this.computationTemplate.metadata.output.csv === 'undefined' && typeof this.computationTemplate.metadata.output.vtk === 'undefined') {
-          delete this.computationTemplate.metadata['output'];
+          delete this.computationTemplate.metadata.output;
         }
 
         this.$forceUpdate();
@@ -1478,9 +1475,9 @@ export default {
         return '';
       },
       set(val) {
-        this.selectedFile['path'] =  val;
+        this.selectedFile.path = val;
         if (val === '') {
-          delete this.selectedFile['path'];
+          delete this.selectedFile.path;
         }
         this.$forceUpdate();
       },
@@ -1497,15 +1494,15 @@ export default {
       set(val) {
         // if file-metadata object does not exist, create it
         if (typeof this.selectedFile.metadata === 'undefined') {
-          this.selectedFile['metadata'] = { };
+          this.selectedFile.metadata = { };
         }
-        this.selectedFile.metadata['syntaxHighlighting'] = val;
+        this.selectedFile.metadata.syntaxHighlighting = val;
 
         // if val is empty, remove object from ct
         if (val === '') {
-          delete this.selectedFile.metadata['syntaxHighlighting'];
+          delete this.selectedFile.metadata.syntaxHighlighting;
           if (Object.keys(this.selectedFile.metadata).length === 0) {
-            delete this.selectedFile['metadata'];
+            delete this.selectedFile.metadata;
           }
         }
 
@@ -1524,15 +1521,15 @@ export default {
       set(val) {
         // if file-metadata object does not exist, create it
         if (typeof this.selectedFile.metadata === 'undefined') {
-          this.selectedFile['metadata'] = { };
+          this.selectedFile.metadata = { };
         }
-        this.selectedFile.metadata['description'] = val;
+        this.selectedFile.metadata.description = val;
 
         // if val is empty, remove object from ct
         if (val === '') {
-          delete this.selectedFile.metadata[ 'description'];
+          delete this.selectedFile.metadata.description;
           if (Object.keys(this.selectedFile.metadata).length === 0) {
-            delete this.selectedFile['metadata'];
+            delete this.selectedFile.metadata;
           }
         }
 
@@ -1548,7 +1545,7 @@ export default {
       },
       set(val) {
         if (typeof this.selectedPart.access !== 'undefined') {
-          this.selectedPart['access'] = val;
+          this.selectedPart.access = val;
         }
 
         this.$forceUpdate();
@@ -1566,20 +1563,20 @@ export default {
       },
       set(val) {
         if (typeof this.selectedPart.metadata !== 'undefined') {
-          this.selectedPart.metadata['description'] ='';
+          this.selectedPart.metadata.description = '';
         } else {
-          this.selectedPart['metadata'] = { description: '' };
+          this.selectedPart.metadata = { description: '' };
         }
 
         if (typeof this.selectedPart.metadata.description !== 'undefined') {
-          this.selectedPart.metadata['description'] = val;
+          this.selectedPart.metadata.description = val;
         }
 
         // if val is empty, remove object from ct
         if (val === '') {
-          delete this.selectedPart.metadata['description'];
+          delete this.selectedPart.metadata.description;
           if (Object.keys(this.selectedPart.metadata).length === 0) {
-            delete this.selectedPart['metadata'];
+            delete this.selectedPart.metadata;
           }
         }
 
@@ -1594,10 +1591,10 @@ export default {
         return '';
       },
       set(val) {
-        this.selectedParameter['identifier'] = val;
+        this.selectedParameter.identifier = val;
         // if val is empty, remove object from ct
         if (val === '') {
-          delete this.selectedParameter['identifier'];
+          delete this.selectedParameter.identifier;
         }
 
         this.$forceUpdate();
@@ -1614,14 +1611,14 @@ export default {
       },
       set(val) {
         if (typeof this.selectedParameter.metadata === 'undefined') {
-          this.selectedParameter['metadata'] = { name: val };
+          this.selectedParameter.metadata = { name: val };
         } else {
-          this.selectedParameter.metadata['name'] = val;
+          this.selectedParameter.metadata.name = val;
         }
 
         // if val is empty, remove object from ct
         if (val === '') {
-          delete this.selectedParameter.metadata['name'];
+          delete this.selectedParameter.metadata.name;
         }
 
         this.$forceUpdate();
@@ -1638,14 +1635,14 @@ export default {
       },
       set(val) {
         if (typeof this.selectedParameter.metadata === 'undefined') {
-          this.selectedParameter['metadata'] = { description: val };
+          this.selectedParameter.metadata = { description: val };
         } else {
-          this.selectedParameter.metadata['description'] = val;
+          this.selectedParameter.metadata.description = val;
         }
 
         // if val is empty, remove object from ct
         if (val === '') {
-          delete this.selectedParameter.metadata['description'];
+          delete this.selectedParameter.metadata.description;
         }
 
         this.$forceUpdate();
@@ -1674,11 +1671,11 @@ export default {
           }
         }
 
-        this.selectedParameter['maxlength'] = newValue;
+        this.selectedParameter.maxlength = newValue;
 
         // if val is empty, remove object from ct
         if (val === '') {
-          delete this.selectedParameter['maxlength'];
+          delete this.selectedParameter.maxlength;
         }
         this.$forceUpdate();
       },
@@ -1776,8 +1773,8 @@ export default {
           },
           parts: [],
         };
-        if (!(this.computationTemplate.hasOwnProperty('files'))){
-          this.computationTemplate['files'] = [];
+        if (!(this.computationTemplate.hasOwnProperty('files'))) {
+          this.computationTemplate.files = [];
         }
         this.computationTemplate.files.push(file);
       // add commandline parameters
@@ -1998,7 +1995,7 @@ export default {
     /* eslint no-param-reassign: ["error", { "props": false }] */
     addOrRemoveParameters(selectedPart) {
       if (selectedPart.access === 'template' && (typeof selectedPart.parameters === 'undefined')) {
-        this.selectedPart['parameters'] = [];
+        this.selectedPart.parameters = [];
       } else if (selectedPart.access !== 'template') {
         delete selectedPart.parameters;
       }
@@ -2040,14 +2037,14 @@ export default {
     removeFile(event, item) {
       event.stopPropagation();
       this.computationTemplate.files = this.computationTemplate.files.filter(
-        (file) => file.identifier !== item.identifier
+        (file) => file.identifier !== item.identifier,
       );
       this.closePreferences();
       this.preferences = true;
 
       // if there are no files, remove ability to add parts
       if (this.computationTemplate.files.length === 0) {
-        delete this.computationTemplate['files'];
+        delete this.computationTemplate.files;
       }
 
       this.$forceUpdate();
@@ -2059,8 +2056,8 @@ export default {
       event.stopPropagation();
       Object.values(this.computationTemplate.files).forEach((file) => {
         file.parts = file.parts.filter(
-          (part) => part.identifier !== item.identifier
-        )
+          (part) => part.identifier !== item.identifier,
+        );
       });
       this.closePreferences();
       this.preferences = true;
@@ -2071,7 +2068,7 @@ export default {
      */
     removeCommandlineArgs(event) {
       event.stopPropagation();
-      delete this.computationTemplate['parameters'];
+      delete this.computationTemplate.parameters;
       this.componentsFiles.push('commandline arguments');
       this.closePreferences();
       this.preferences = true;
@@ -2081,26 +2078,26 @@ export default {
       console.log('removing config for csv');
       event.stopPropagation();
       if (isCsv) {
-        this.computationTemplate.metadata.output.csv.splice(index,1);
+        this.computationTemplate.metadata.output.csv.splice(index, 1);
         if (this.computationTemplate.metadata.output.csv.length === 0) {
-          delete this.computationTemplate.metadata.output['csv'];
+          delete this.computationTemplate.metadata.output.csv;
         }
       } else {
-        this.computationTemplate.metadata.output.vtk.splice(index,1);
+        this.computationTemplate.metadata.output.vtk.splice(index, 1);
         if (this.computationTemplate.metadata.output.vtk.length === 0) {
-          delete this.computationTemplate.metadata.output['vtk'];
+          delete this.computationTemplate.metadata.output.vtk;
         }
       }
       // delete metadata.output if empty
       if (typeof this.computationTemplate.metadata.output.viewer === 'undefined' && typeof this.computationTemplate.metadata.output.csv === 'undefined' && typeof this.computationTemplate.metadata.output.vtk === 'undefined') {
-        delete this.computationTemplate.metadata['output'];
+        delete this.computationTemplate.metadata.output;
       }
 
       this.$forceUpdate();
     },
     removePlot(event, csv, plotConf) {
       event.stopPropagation();
-      console.log('delete csv')
+      console.log('delete csv');
       const configObject = this.computationTemplate.metadata.output.csv;
       Object.values(configObject).forEach((configItem) => {
         if (configItem.basename === csv.basename) {
@@ -2120,13 +2117,13 @@ export default {
     adjustInputType(item) {
       const { type } = item.metadata;
       if (type === 'text') {
-        delete item['min'];
-        delete item['max'];
-        delete item['step'];
+        delete item.min;
+        delete item.max;
+        delete item.step;
       } else if (type === 'number') {
-        delete item[ 'maxlength'];
+        delete item.maxlength;
       }
-      item.default[0]= '';
+      item.default[0] = '';
     },
     /**
      * validation - type: pattern
@@ -2142,7 +2139,7 @@ export default {
     addConfig() {
       const env = this.computationTemplate.environment;
       if (typeof this.computationTemplate.configuration === 'undefined') {
-        this.computationTemplate[ 'configuration'] = {};
+        this.computationTemplate.configuration = {};
       }
       if (typeof this.computationTemplate.configuration['running.timelimitInSeconds'] === 'undefined') {
         this.computationTemplate.configuration['running.timelimitInSeconds'] = 0;
@@ -2222,7 +2219,6 @@ export default {
     ifConfigPropertyExists(property) {
       const config = this.computationTemplate.configuration;
       return typeof config[property] !== 'undefined';
-
     },
     addCsvConfig() {
       const outputConfig = {
@@ -2239,13 +2235,13 @@ export default {
         ],
       };
       if (typeof this.computationTemplate.metadata === 'undefined') {
-        this.computationTemplate['metadata'] = { };
+        this.computationTemplate.metadata = { };
       }
       if (typeof this.computationTemplate.metadata.output === 'undefined') {
-        this.computationTemplate.metadata['output'] = { };
+        this.computationTemplate.metadata.output = { };
       }
       if (typeof this.computationTemplate.metadata.output.csv === 'undefined') {
-        this.computationTemplate.metadata.output['csv'] = [];
+        this.computationTemplate.metadata.output.csv = [];
       }
       this.computationTemplate.metadata.output.csv.push(outputConfig);
     },
@@ -2253,16 +2249,16 @@ export default {
     addIgnoreVisualization() {
       // output-ignore-visualization-input
       if (typeof this.computationTemplate.metadata === 'undefined') {
-        this.computationTemplate['metadata'] = { };
+        this.computationTemplate.metadata = { };
       }
       if (typeof this.computationTemplate.metadata.output === 'undefined') {
-        this.computationTemplate.metadata['output'] = { };
+        this.computationTemplate.metadata.output = { };
       }
       if (typeof this.computationTemplate.metadata.output.ignore === 'undefined') {
-        this.computationTemplate.metadata.output['ignore'] = { };
+        this.computationTemplate.metadata.output.ignore = { };
       }
       if (typeof this.computationTemplate.metadata.output.ignore.visualization === 'undefined') {
-        this.computationTemplate.metadata.output.ignore['visualization'] = [];
+        this.computationTemplate.metadata.output.ignore.visualization = [];
       }
       this.computationTemplate.metadata.output.ignore.visualization.push(this.outputIgnoreVisualization);
       this.outputIgnoreVisualization = '';
@@ -2274,16 +2270,16 @@ export default {
     addIgnoreDownload() {
       // output-ignore-visualization-input
       if (typeof this.computationTemplate.metadata === 'undefined') {
-        this.computationTemplate['metadata'] = { };
+        this.computationTemplate.metadata = { };
       }
       if (typeof this.computationTemplate.metadata.output === 'undefined') {
-        this.computationTemplate.metadata['output'] = { };
+        this.computationTemplate.metadata.output = { };
       }
       if (typeof this.computationTemplate.metadata.output.ignore === 'undefined') {
-        this.computationTemplate.metadata.output['ignore'] = { };
+        this.computationTemplate.metadata.output.ignore = { };
       }
       if (typeof this.computationTemplate.metadata.output.ignore.download === 'undefined') {
-        this.computationTemplate.metadata.output.ignore['download'] = [];
+        this.computationTemplate.metadata.output.ignore.download = [];
       }
       this.computationTemplate.metadata.output.ignore.download.push(this.outputIgnoreDownload);
       this.outputIgnoreDownload = '';
@@ -2298,7 +2294,7 @@ export default {
         label: 'y-label',
       };
       if (typeof this.computationTemplate.metadata.output.csv[csvConfigIndex].plots === 'undefined') {
-        this.computationTemplate.metadata.output.csv[csvConfigIndex]['plots'] = [];
+        this.computationTemplate.metadata.output.csv[csvConfigIndex].plots = [];
       }
       this.computationTemplate.metadata.output.csv[csvConfigIndex].plots.push(plotConfig);
     },
@@ -2307,13 +2303,13 @@ export default {
         basename: 'vtk-basename',
       };
       if (typeof this.computationTemplate.metadata === 'undefined') {
-        this.computationTemplate['metadata'] = { };
+        this.computationTemplate.metadata = { };
       }
       if (typeof this.computationTemplate.metadata.output === 'undefined') {
-        this.computationTemplate.metadata['output'] = { };
+        this.computationTemplate.metadata.output = { };
       }
       if (typeof this.computationTemplate.metadata.output.vtk === 'undefined') {
-        this.computationTemplate.metadata.output['vtk'] = [];
+        this.computationTemplate.metadata.output.vtk = [];
       }
       this.computationTemplate.metadata.output.vtk.push(outputConfig);
     },
@@ -2411,7 +2407,7 @@ export default {
 
         console.log(newValue);
 
-        //TODO check and fix code and logic
+        // TODO check and fix code and logic
         // set existing value or create config-element and set it
         if (typeof this.computationTemplate.configuration[configName] !== 'undefined') {
           this.computationTemplate.configuration[configName] = newValue;
@@ -2489,7 +2485,7 @@ export default {
             });
           }
         } else if (val.target.value === '' && whatToSet === 'text') {
-          delete this.selectedParameter.options[index]['text'];
+          delete this.selectedParameter.options[index].text;
         } else {
           this.selectedParameter.options[index][whatToSet] = val.target.value;
         }
@@ -2505,9 +2501,9 @@ export default {
             }
           });
           if (selected.length > 1) {
-            this.selectedParameter['multiple'] = true;
+            this.selectedParameter.multiple = true;
           } else {
-            this.selectedParameter['multiple'] = false;
+            this.selectedParameter.multiple = false;
           }
         }
         this.$forceUpdate();
@@ -2522,7 +2518,7 @@ export default {
     },
     getvModelTemplateMetadata(propertyName) {
       if (typeof this.computationTemplate.metadata === 'undefined') {
-        this.computationTemplate['metadata'] = { };
+        this.computationTemplate.metadata = { };
       }
       if (typeof this.computationTemplate.metadata[propertyName] !== 'undefined') {
         return this.computationTemplate.metadata[propertyName];
@@ -2535,10 +2531,10 @@ export default {
           this.computationTemplate.metadata[propertyName] = val.target.value;
           this.$forceUpdate();
         } else if (typeof this.computationTemplate.metadata === 'undefined') {
-          this.computationTemplate['metadata'] = { };
-          this.computationTemplate.metadata[ propertyName] = val.target.value;
+          this.computationTemplate.metadata = { };
+          this.computationTemplate.metadata[propertyName] = val.target.value;
         } else {
-          this.computationTemplate.metadata[ propertyName] = val.target.value;
+          this.computationTemplate.metadata[propertyName] = val.target.value;
         }
         // return this.computationTemplate.metadata[propertyName];
       // if val is empty delete displayName-element
@@ -2608,7 +2604,7 @@ export default {
       const appDiv = document.body;
       const dataMode = appDiv.getAttribute('data-mode');
       // if data-mode is set to "create-and-execute", user is logged in (if it is set to "created", the user is not logged in)
-      return ( ( dataMode === 'create-and-execute' ) );
+      return ((dataMode === 'create-and-execute'));
     },
     startGuide() {
       this.$tours.myTour.start();
@@ -2634,46 +2630,46 @@ export default {
         Object.values(obj.files).forEach((file) => {
           // add file-identifiers if missing
           if (typeof file.identifier === 'undefined') {
-            file['identifier'] = this.uuid();
+            file.identifier = this.uuid();
           }
           // add "parts"-elements
           if (typeof file.parts === 'undefined') {
-            file['parts'] = [];
+            file.parts = [];
           }
           // add required elements in parts
           Object.values(file.parts).forEach((part) => {
             // add identifiers if missing
             if (typeof part.identifier === 'undefined') {
-              part['identifier'] = this.uuid();
+              part.identifier = this.uuid();
             }
             // add content if missing
             if (typeof part.content === 'undefined') {
-              part['content'] = '';
+              part.content = '';
             }
             // if access is already set to template
             if (typeof part.access !== 'undefined') {
               if (part.access === 'template') {
                 // add parameters
                 if (typeof part.parameters === 'undefined') {
-                  part['parameters'] = [];
+                  part.parameters = [];
                 }
               }
             }
           });
         });
       } else {
-        obj['files'] =  [];
+        obj.files = [];
       }
 
       // add template identifier
       if (typeof obj.identifier === 'undefined') {
-        obj['identifier'] = this.uuid();
+        obj.identifier = this.uuid();
       }
 
       // TODO: Container needs configuration, but other environments might not need it (take that into account as backend supports more)
       // add configutation
       if (typeof obj.configuration === 'undefined') {
-        obj['configuration'] = {};
+        obj.configuration = {};
       }
 
       // TODO: Should also function without metadata as it is not required
@@ -2807,7 +2803,6 @@ body {
     margin-left: auto;
     margin-right: auto;
   }
-
 
   .ct-docu-link {
     color: white;
