@@ -48,6 +48,9 @@
       </div>
 
       <div ref="container"></div>
+      <div v-if="webglMissing" class="webgl-missing text-center">
+        WebGL is not available in this browser, the 3D view cannot be rendered.
+      </div>
 
       <div v-if="files.length > 1" class="file-controller text-center">
         <div class="fixed-row-70 display-flex-center">
@@ -150,6 +153,7 @@ export default {
       lookupTable: Object,
       enableAutoPlay: false,
       interval: undefined,
+      webglMissing: false,
       latestRepresentationEvent: null,
       latestOpacityEvent: null,
       latestColorEvent: null,
@@ -170,6 +174,18 @@ export default {
     },
   },
   methods: {
+    webglAvailable() {
+      try {
+        const canvas = document.createElement('canvas');
+        return !!(
+          (window.WebGL2RenderingContext && canvas.getContext('webgl2'))
+          || canvas.getContext('webgl')
+          || canvas.getContext('experimental-webgl')
+        );
+      } catch (e) {
+        return false;
+      }
+    },
     // set onchange hooks
     representationOnChange(event) {
       this.latestRepresentationEvent = event;
@@ -400,7 +416,22 @@ export default {
   },
   async mounted() {
     // console.log("vtk-component mounted");
+    if (!this.webglAvailable()) {
+      // vtk.js crashes with "Cannot create proxy with a non-object as target
+      // or handler" when no WebGL context can be created - bail out instead.
+      this.webglMissing = true;
+      console.error('WebGL is not available - cannot render VTK plot');
+      return;
+    }
     await this.renderFile(this);
+  },
+  beforeUnmount() {
+    // release the WebGL context so repeated mounts don't exhaust the
+    // browser's context limit (which would make getContext return null)
+    clearInterval(this.interval);
+    if (this.fullScreenRenderer) {
+      this.fullScreenRenderer.delete();
+    }
   },
   beforeCreate() {
     // TODO: Is there a better solution for this?
@@ -484,5 +515,10 @@ div.btn-group > .btn {
 
 .opacity-slider {
   width: 100% !important;
+}
+
+.webgl-missing {
+  padding: 2rem 1rem;
+  color: #ffffff;
 }
 </style>
