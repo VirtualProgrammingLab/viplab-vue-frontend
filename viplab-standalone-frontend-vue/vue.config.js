@@ -1,11 +1,11 @@
 // vue.config.js
-const vtkChainWebpack = require('vtk.js/Utilities/config/chainWebpack');
 const path = require('path');
+const fs = require('fs');
+const vtkChainWebpack = require('vtk.js/Utilities/config/chainWebpack');
 const CopyPlugin = require('copy-webpack-plugin');
 
 const isProd = process.env.NODE_ENV === 'production';
 
-const fs = require('fs');
 const jwkToPem = require('jwk-to-pem');
 const jwt = require('jsonwebtoken');
 const CryptoJS = require('crypto-js');
@@ -18,6 +18,10 @@ let token;
 
 module.exports = {
   chainWebpack: (config) => {
+    config.module
+      .rule('vue')
+      .use('vue-loader');
+
     config
       .plugin('html')
       .tap((args) => {
@@ -39,24 +43,38 @@ module.exports = {
         argsLocal[0].template = 'src/assets/index.ejs';
         return argsLocal;
       });
+    config.plugin('define').tap((definitions) => {
+      Object.assign(definitions[0], {
+        __VUE_OPTIONS_API__: 'true',
+        __VUE_PROD_DEVTOOLS__: 'false',
+        __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
+      });
+      return definitions;
+    });
     if (isProd) {
       config.optimization.minimizer('terser').tap((args) => [{ ...args[0], terserOptions: { compress: false }, exclude: /itk\/PolyDataIOs\/.*.js/ }]);
     }
     vtkChainWebpack(config);
   },
+
   // options...
   // the next 2 lines are needed, if you want to use the files in a flask app:
   // assetsDir: './assets',
   // indexPath: './templates/main.html',
   runtimeCompiler: true,
+
   pwa: {
     iconPaths: {
       favicon32: './favicon.png',
     },
   },
+
   configureWebpack: {
     devServer: {
       port: 8081,
+      client: {
+        webSocketURL: 'wss://localhost/ws',
+      },
       // https://github.com/vuejs-templates/webpack/issues/378
       watchFiles: {
         options: {
@@ -100,13 +118,25 @@ module.exports = {
           ],
         },
       ),
-
     ],
     performance: {
       maxAssetSize: 100000000,
     },
   },
+
   lintOnSave: process.env.NODE_ENV !== 'production',
+
+  pluginOptions: {
+    quasar: {
+      importStrategy: 'kebab',
+      rtlSupport: false,
+
+    },
+  },
+
+  transpileDependencies: [
+    'quasar',
+  ],
 };
 
 function setParameters(filename) {

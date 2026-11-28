@@ -1,602 +1,601 @@
 <template>
     <!-- content -->
-    <div
-      id="app"
-    >
+    <q-layout view="hHh lpr lFr" id="app">
 
-    <!-- header -->
-    <div class="header m-2 p-5" v-if="showHeader">
-      <div class="header-content">
-        <h1 v-if="json.metadata.displayName">
-          {{ json.metadata.displayName }}
-        </h1>
-        <h4 v-if="json.metadata.description">
-          {{ json.metadata.description }}
-        </h4>
-      </div>
-    </div>
-
-      <div
-        class="flex-container"
+      <q-page-container
+        class="row items-start"
         :style="[maximized ? { 'flex-direction': 'column !important' } : null]"
       >
-
-      <v-wait for="wait for ws response">
-        <BlockUI :message="statusMessage.message" slot="waiting">
-          <!-- TODO: Uncomment if cancel-message is implemented in middleware and backend
-          <b-button class="mb-2" variant="outline-danger" @click="stopComputation">
-            <b-icon-x-circle v-tooltip.top-center="'Cancel Computation.'"></b-icon-x-circle>
-          </b-button>
-          -->
-          <spring-spinner
-            class="wait-spinner"
-            :animation-duration="3000"
-            :size="25"
-            color="#000"
-            />
-        </BlockUI>
-      </v-wait>
-
-      <div class="side-to-side-div flex-left m-2 pt-5 pb-5">
-
-        <validation-observer v-slot="{ invalid }">
-        <form @submit.prevent="sendData">
-          <div class="form-group ml-5 mr-5 ">
-
-            <h2 v-if="parsedFilesJson">Input Files</h2>
-
-            <div class="cards" >
-              <!--
-              Aktuell kann man die cards auch sehen, wenn sie leer sind - Wie kann man das ändern?
-              -->
-              <b-card no-body v-if="numberOfInputFiles > 0 || parsedParametersJson">
-                <b-tabs card class="files" content-class="m-2" fill>
-                  <b-tab
-                    ref="file"
-                    class="file"
-                    v-for="(file, fileIndex) in parsedFilesJson"
-                    :key="file.identifier"
-                    @click="tabClicked"
-                  >
-                  <template slot='title'>
-                   {{ getFilename(file.path) }}
-                      <b-icon-info-circle class="pl-1"
-                                          v-tooltip.top-center="file.metadata.description"
-                                          v-if="file.metadata && file.metadata.description">
-                      </b-icon-info-circle>
-                  </template>
-                    <div
-                      class="part"
-                      v-for="(part, partIndex) in file.parts"
-                      :key="part.identifier"
-                    >
-                      <div
-                        ref="partcontent"
-                        class="partcontent"
-                        :id="part.identifier+'Part'"
-                        v-if="
-                          part.access !== 'template' && numberOfInputFiles > 0
-                        "
-                      >
-                        <div class="desc-file-part"
-                             v-if="
-                             (part.access != 'invisible') &&
-                             part.metadata &&
-                             part.metadata.description">
-                          {{part.metadata.description}}
-                        </div>
-                        <div v-if="part.access == 'visible'">
-                          <ace-editor-component
-                            :isParameter="false"
-                            :isHandlebar="false"
-                            :readonly="true"
-                            :item="part"
-                            :lang="file.metadata.syntaxHighlighting"
-                            :startLineNumber="calculateFirstLineNumber(file.parts, partIndex)"
-                            :key="part.identifier + calculateFirstLineNumber(file.parts, partIndex)"
-                          ></ace-editor-component>
-                        </div>
-                        <div v-else-if="part.access == 'modifiable'">
-                          <ace-editor-component
-                            :isParameter="false"
-                            :isHandlebar="false"
-                            :readonly="false"
-                            :item="part"
-                            :lang="file.metadata.syntaxHighlighting"
-                            :startLineNumber="calculateFirstLineNumber(file.parts, partIndex)"
-                            :key="part.identifier + calculateFirstLineNumber(file.parts, partIndex)"
-                            v-on:update:item="updateContent(fileIndex, partIndex, $event)"
-                          ></ace-editor-component>
-                        </div>
-                      </div>
-                      <div
-                        class="part-parameters"
-                        v-if="part.parameters && part.access == 'template'"
-                      >
-                      <div class="desc-file-part mb-2"
-                           v-if="part.metadata && part.metadata.description">
-                        {{part.metadata.description}}
-                      </div>
-                        <parameters
-                          :parameters="part.parameters">
-                        </parameters>
-
-                      </div>
-                    </div>
-                    <b-button v-if="isPartParameters > 0" class="btn mb-3 float-right"
-                              @click="switchParameterView()"
-                              v-tooltip.top-center="asForm? 'View File' : 'Hide File'">
-                      <b-icon v-if="asForm" icon="file-earmark-code" aria-hidden="true"></b-icon>
-                      <b-icon v-else icon="file-earmark-diff" aria-hidden="true"></b-icon>
-                    </b-button>
-                  </b-tab>
-                  <b-tab v-if="parsedParametersJson" title="Parameters">
-                    <!-- render parameters section of the json -->
-                      <div class="form-group">
-                        <h2 v-if="parsedParametersJson">Commandline Parameters</h2>
-                        <parameters
-                          :parameters="parsedParametersJson"
-                        ></parameters>
-                      </div>
-                  </b-tab>
-                </b-tabs>
-              </b-card>
-            </div>
-          </div>
-        </form>
-        <!-- sticky buttons -->
-              <div class="sticky-button d-flex flex-row pl-5 pr-5">
-                <div class="mr-auto">
-                  <b-button class="btn mr-2 btn-row"
-                            v-tooltip.top-center="'Download backup of changes'">
-                    <b-icon
-                      icon="download"
-                      aria-hidden="true"
-                      @click="download"
-                    ></b-icon>
-                  </b-button>
-                  <input
-                    type="file"
-                    ref="upload"
-                    style="display: none"
-                    @change="upload"
-                    accept="application/JSON"
-                  />
-                  <b-button
-                    class="btn btn-secondary file btn-row"
-                    @click="$refs.upload.click()"
-                    v-tooltip.top-center="'Upload of previously downloaded backup'"
-                  >
-                    <b-icon icon="upload" aria-hidden="true"></b-icon>
-                  </b-button>
-                </div>
-                <div class="buttons">
-                  <b-button class="btn mr-2 btn-row"
-                            id="maximize-button"
-                            @click="maximize"
-                            v-tooltip.top-center="maximized ? 'Minimize' : 'Maximize'"
-                            v-if="!asForm || outputFiles !== ''">
-                    <b-icon v-if="!maximized" icon="fullscreen" aria-hidden="true"></b-icon>
-                    <b-icon v-else icon="fullscreen-exit" aria-hidden="true"></b-icon>
-                  </b-button>
-                  <b-button v-if="$config.IS_STUDENT" class="btn mr-2 btn-row"
-                            style="width:62.5px"
-                            variant="success"
-                            btn-variant="white" v-tooltip.top-center="'Save'">
-                    <font-awesome-icon icon="save" />
-                  </b-button>
-                  <b-button class="btn btn-row"
-                            id="submit"
-                            variant="primary"
-                            :disabled="invalid"
-                            v-tooltip.top-center="'Run'"
-                            @click="sendData">
-                    <b-icon v-if="!waitingResponse" icon="play" aria-hidden="true"></b-icon>
-                    <v-wait for="wait for ws response">
-                      <spring-spinner
-                        slot="waiting"
-                        :animation-duration="3000"
-                        :size="25"
-                        color="#fff"
-                      />
-                    </v-wait>
-                  </b-button>
-                </div>
-              </div>
-
-        </validation-observer>
-      </div>
-
-      <div
-        class="side-to-side-div flex-right m-2 pt-5 pb-5"
-        v-if="
-          !asForm ||
-          (outputFiles !== '' || errorFiles !== ''
+      <header  class="header  col-12" v-if="showHeader">
+        <div class="header-content">
+          <h3 v-if="json.metadata.displayName">
+            {{ json.metadata.displayName }}
+          </h3>
+          <h4 v-if="json.metadata.description">
+            {{ json.metadata.description }}
+          </h4>
+        </div>
+      </header>
+      <div v-bind:class="[(outputFiles !== '' || errorFiles !== ''
             || (returnedOutputJson !== '' && returnedOutputJson.artifacts.length > 0)
-          )"
-        >
-        <div class="sticky-div form-group mb-5 ml-5 mr-5">
-          <h2>Output Files</h2>
-
-          <!-- Render Handlebar Templates with the filled in Parameters -->
-          <div v-if="!asForm">
-            <b-card no-body v-if="numberOfInputFiles > 0">
-              <b-tabs card class="files" content-class="m-2" fill>
-                <b-tab
-                  :title="getFilename(file.path)"
-                  ref="file"
-                  class="file"
-                  v-for="file in parsedFilesJson"
-                  :key="file.identifier"
-                  @click="tabClicked"
+          ) ? 'col-6' : 'col-12']" class="row">
+        <div class="row col-12" v-if="parsedFilesJson"><span class="text-h5 text-center q-my-auto">Input Files:</span>
+          <q-tabs
+            v-model="selectedInputTab"
+            no-caps
+            align="left"
+            class="text-grey"
+            active-color="primary"
+            indicator-color="primary"
+            narrow-indicator
+          >
+            <q-tab :name="file.identifier"
+                   v-for="file in parsedFilesJson"
+                   :key="file.identifier">
+                {{ getFilename(file.path) }}
+                <q-tooltip anchor="top middle" v-if="file.metadata && file.metadata.description">
+                  {{ file.metadata.description }}
+                </q-tooltip>
+                <BIconInfoCircle class="pl-1">
+                </BIconInfoCircle>
+              </q-tab>
+          </q-tabs>
+        </div>
+        <VForm name='ParameterForm' ref="vform" @submit="sendData" :validate-on-mount="true" v-bind:class="[showTemplateRendered ? 'col-6' : 'col-12']" v-slot="{ meta, values }">
+          <!--
+          todo: Aktuell kann man die cards auch sehen, wenn sie leer sind - Wie kann man das ändern?
+          -->
+          <q-card v-if="numberOfInputFiles > 0 || parsedParametersJson">
+            <q-tab-panels v-model="selectedInputTab" class="files" content-class="m-2" fill>
+              <q-tab-panel :name="file.identifier"
+                ref="file"
+                class="file"
+                v-for="(file, fileIndex) in parsedFilesJson"
+                :key="file.identifier"
+                @click="tabClicked"
+              >
+                <div
+                  class="part"
+                  v-for="(part, partIndex) in file.parts"
+                  :key="part.identifier"
                 >
-                  <div class="desc-file-part mb-2">
-                    Adjust values using the form fields in the Input Files panel
-                  </div>
                   <div
-                    class="part mb-3"
-                    v-for="part in file.parts"
-                    :key="part.identifier"
+                    ref="partcontent"
+                    class="partcontent"
+                    :id="part.identifier+'Part'"
+                    v-if="
+                      part.access !== 'template' && numberOfInputFiles > 0
+                    "
                   >
-                    <div v-if="part.parameters && part.access == 'template'">
+                    <div class="desc-file-part"
+                         v-if="
+                         (part.access !== 'invisible') &&
+                         part.metadata &&
+                         part.metadata.description">
+                      {{part.metadata.description}}
+                    </div>
+                    <div v-if="part.access === 'visible'">
                       <ace-editor-component
                         :isParameter="false"
-                        :isHandlebar="true"
+                        :isHandlebar="false"
                         :readonly="true"
-                        :item='{
-                            "identifier" : generateHandlebarsDivId(part.identifier),
-                            "content" : showHandlebarsTemplate(part)
-                          }'
-                        :lang="'matlab'"
-                        :key="showHandlebarsTemplate(part)"
+                        :item="part"
+                        :lang="file.metadata.syntaxHighlighting"
+                        :startLineNumber="calculateFirstLineNumber(file.parts, partIndex)"
+                        :key="part.identifier + calculateFirstLineNumber(file.parts, partIndex)"
+                      ></ace-editor-component>
+                    </div>
+                    <div v-else-if="part.access === 'modifiable'">
+                      <ace-editor-component
+                        :isParameter="false"
+                        :isHandlebar="false"
+                        :readonly="false"
+                        :item="part"
+                        :lang="file.metadata.syntaxHighlighting"
+                        :startLineNumber="calculateFirstLineNumber(file.parts, partIndex)"
+                        :key="part.identifier + calculateFirstLineNumber(file.parts, partIndex)"
+                        v-on:update:item="updateContent(fileIndex, partIndex, $event)"
                       ></ace-editor-component>
                     </div>
                   </div>
-                </b-tab>
-              </b-tabs>
-            </b-card>
-          </div>
+                  <div
+                    class="part-parameters"
+                    v-if="part.parameters && part.access === 'template'"
+                  >
+                  <div class="desc-file-part mb-2"
+                       v-if="part.metadata && part.metadata.description">
+                    {{part.metadata.description}}
+                  </div>
+                    <parameters
+                      :identifier="part.identifier"
+                      :parameters="part.parameters">
+                    </parameters>
 
-          <div class="mt-2">
-            <v-wait for="wait for ws response">
-
-              <b-card
-                no-body
-                v-if="
-                outputFiles !== '' ||
-                errorFiles !== '' ||
-                (returnedOutputJson !== '' && returnedOutputJson.artifacts.length > 0)"
-                fill
+                  </div>
+                </div>
+                <q-btn no-caps v-if="isPartParameters > 0 && !showTemplateRendered" class="float-right"
+                          @click="switchParameterView()">
+                  <BIconFileEarmarkCode aria-hidden="true">
+                    <q-tooltip anchor="top middle">View File</q-tooltip>
+                  </BIconFileEarmarkCode>
+                </q-btn>
+              </q-tab-panel>
+              <q-tab-panel v-if="parsedParametersJson" title="Parameters" name="Parameters">
+                <!-- render parameters section of the json -->
+                  <div class="form-group">
+                    <h2 v-if="parsedParametersJson">Commandline Parameters</h2>
+                    <parameters
+                      :identifier="commandlineparameters"
+                      :parameters="parsedParametersJson"
+                    ></parameters>
+                  </div>
+              </q-tab-panel>
+            </q-tab-panels>
+          </q-card>
+        </VForm>
+        <!-- Render Handlebar Templates with the filled in Parameters -->
+        <q-card class="col-6" v-if="showTemplateRendered && numberOfInputFiles > 0">
+          <q-tab-panels v-model="selectedInputTab">
+            <q-tab-panel v-for="file in parsedFilesJson" :name=file.identifier>
+              <div class="desc-file-part">
+                Adjust values using the form fields in the Input Files panel
+              </div>
+              <div
+                class="q-mb-lg"
+                v-for="part in file.parts"
+                :key="part.identifier"
               >
-                <b-tabs card class="files" content-class="m-2">
+                <div v-if="part.parameters && part.access === 'template'">
+                  <ace-editor-component
+                    :isParameter="false"
+                    :isHandlebar="true"
+                    :readonly="true"
+                    :item='{
+                          "identifier" : generateHandlebarsDivId(part.identifier),
+                          "content" : showHandlebarsTemplate(part)
+                        }'
+                    :lang="'matlab'"
+                    :key="showHandlebarsTemplate(part)"
+                  ></ace-editor-component>
+                </div>
+              </div>
+              <q-btn no-caps v-if="isPartParameters > 0 && showTemplateRendered" class="float-right q-mt-auto"
+                     @click="switchParameterView()">
+                <BIconFileEarmarkDiff  aria-hidden="true">
+                  <q-tooltip anchor="top middle">Hide File</q-tooltip>
+                </BIconFileEarmarkDiff>
+              </q-btn>
+            </q-tab-panel>
+          </q-tab-panels>
+        </q-card>
+      </div>
 
-                  <b-tab
-                    title="Stdout"
-                    ref="artifact"
-                    class="artifact"
-                    v-if="outputFiles !== ''"
-                  >
-                    <div id="stdout" v-if="outputFiles !== ''">
-                      <ansi-output :divId="'stdout-div'" :content="outputFiles"></ansi-output>
-                    </div>
-                  </b-tab>
+      <div class="col-6"
+        v-if="
+          ( outputFiles !== '' || errorFiles !== ''
+            || (returnedOutputJson !== '' && returnedOutputJson.artifacts.length > 0)
+          )"
+        >
+        <div class="row">
+          <span class="text-h5 q-my-auto">Output:</span>
+          <q-tabs v-model='selectedOutputTab' no-caps align="left">
+            <q-tab name="stdout" v-if="outputFiles !== ''">Stdout</q-tab>
+            <q-tab name="stderr" v-if="errorFiles !== ''">Stderr</q-tab>
+            <q-tab name="visualization" v-if="returnedOutputJson.artifacts.length > 0">Visualizations</q-tab>
+            <q-tab name="download" v-if="returnedUnmodifiedArtifacts.artifacts.length > 0">Downloads</q-tab>
+          </q-tabs>
+          <q-card
+            no-body
+            v-if=" !waitingResponse ||
+            outputFiles !== '' ||
+            errorFiles !== '' ||
+            (returnedOutputJson !== '' && returnedOutputJson.artifacts.length > 0)"
+            fill
+          >
 
-                  <b-tab
-                    title="Stderr"
-                    ref="artifact"
-                    class="artifact"
-                  >
-                    <div id="stderr" v-if="errorFiles !== ''">
-                      <ansi-output :divId="'stderr-div'" :content="errorFiles"></ansi-output>
-                    </div>
-                  </b-tab>
-                  <!-- TODO: Only show tabs if necessary-->
-                  <b-tab
-                    title="Visualizations"
-                    ref="artifact"
-                    class="artifact"
-                    v-if="returnedOutputJson.artifacts.length > 0"
-                  >
-                    <div id="fileList" class="mt-2" v-if="returnedOutputJson !== ''">
-                      <div class="fileViewer">
-                        <b-card
-                          no-body
-                          v-if="returnedOutputJson.artifacts.length > 0"
-                          fill
+            <q-tab-panels v-model='selectedOutputTab' class="files" content-class="m-2">
+
+              <q-tab-panel
+                name="stdout"
+                class="artifact"
+                v-if="outputFiles !== ''"
+              >
+                <div id="stdout">
+                  <ansi-output :divId="'stdout-div'" :content="outputFiles"></ansi-output>
+                </div>
+              </q-tab-panel>
+
+              <q-tab-panel
+                name="stderr"
+                class="artifact"
+                v-if="errorFiles !== ''"
+              >
+                <div id="stderr">
+                  <ansi-output :divId="'stderr-div'" :content="errorFiles"></ansi-output>
+                </div>
+              </q-tab-panel>
+              <!-- TODO: Only show tabs if necessary-->
+              <q-tab-panel
+                name="visualization"
+                class="artifact"
+                v-if="returnedOutputJson.artifacts.length > 0"
+              >
+                <div id="fileList" class="mt-2">
+                  <div class="fileViewer">
+                    <q-card
+                      no-body
+                      v-if="returnedOutputJson.artifacts.length > 0"
+                      fill
+                      class="row"
+                    >
+                      <q-tabs class="col-12" outside-arrows  mobile-arrows no-caps v-model="selectedVisualizationTab">
+                        <q-tab
+                          :name="artifact.identifier"
+                          v-for="(
+                            artifact
+                          ) in filteredArtifacts(returnedOutputJson.artifacts)"
+                          :key="artifact.identifier"
+                        >{{ artifact.basename || artifact.path }}
+                          </q-tab>
+                      </q-tabs>
+                      <q-tab-panels  v-model="selectedVisualizationTab" class="files" content-class="m-2">
+                        <!-- TODO: Filename verwenden -->
+                        <q-tab-panel
+                          :name="artifact.identifier"
+                          v-for="(
+                            artifact
+                          ) in filteredArtifacts(returnedOutputJson.artifacts)"
+                          :key="artifact.identifier"
                         >
-                          <b-tabs card class="files" content-class="m-2" lazy>
-                            <!-- TODO: Filename verwenden -->
-                            <b-tab
-                              :title="artifact.basename || artifact.path"
-                              ref="artifact"
-                              class="artifact"
-                              v-for="(
-                                artifact
-                              ) in filteredArtifacts(returnedOutputJson.artifacts)"
-                              :key="artifact.identifier"
+                          <div v-if="artifact.type !== 's3file'">
+                            <div
+                              v-if="
+                                artifact.MIMEtype === 'text/plain' ||
+                                artifact.MIMEtype === 'application/json'"
+                              ref="outPartcontent"
+                              class="outPartcontent"
                             >
-                              <div v-if="artifact.type !== 's3file'">
-                                <div
-                                  v-if="
-                                    artifact.MIMEtype == 'text/plain' ||
-                                    artifact.MIMEtype == 'application/json'"
-                                  ref="outPartcontent"
-                                  class="outPartcontent"
+                              <ace-editor-component
+                                :isParameter="false"
+                                :isHandlebar="false"
+                                :readonly="true"
+                                :lang="(artifact.MIMEtype === 'application/json') ?
+                                  'json' : 'text'"
+                                :item='{
+                                  "identifier" : "Editor" + artifact.identifier,
+                                  "content" : artifact.content,
+                                  "path" : artifact.path
+                                }'
+                              ></ace-editor-component>
+                            </div>
+                            <div
+                              v-if="artifact.MIMEtype === 'text/uri-list'"
+                              ref="outPartcontent"
+                              class="outPartcontent"
+                            >
+                              Links:
+                              <ul>
+                                <li v-for="(link, link_index) in getLinks(artifact.content)"
+                                    :key="'uri' + artifact.identifier + link_index">
+                                  <div class="d-flex justify-content-between">
+                                    <a target="_blank" rel="noopener noreferrer"
+                                       :href="link">
+                                      {{ link }}
+                                    </a>
+                                    <q-btn class="float-right"
+                                              variant="outline-primary"
+                                              @click="downloadFromLink(link)">
+                                      <BIconDownload aria-hidden="true"></BIconDownload>
+                                    </q-btn>
+                                  </div>
+                                </li>
+                              </ul>
+                            </div>
+
+                            <div v-if="artifact.MIMEtype === 'application/vnd.kitware'">
+                                <vtk-component
+                                    v-if="artifact.urlsOrContents"
+                                    :propFiles=artifact.urlsOrContents
+                                ></vtk-component>
+                                <vtk-component
+                                    v-else-if="!artifact.urlsOrContents"
+                                    :propFiles=[artifact.content]
+                                ></vtk-component>
+                            </div>
+
+                            <div
+                              v-if="
+                                artifact.MIMEtype === 'image/png' ||
+                                artifact.MIMEtype === 'image/jpeg'"
+                              ref="outPartcontent"
+                              class="outPartcontent"
+                            >
+                              <img :src="imagesrc(artifact.content, artifact.MIMEtype)" />
+                            </div>
+                            <div
+                              v-if="artifact.MIMEtype === 'text/csv'"
+                              ref="outPartcontent"
+                              class="outPartcontent"
+                            >
+                              <div v-if="artifact.plots">
+                                <div v-for="plot in artifact.plots"
+                                     :key="(typeof plot.key == 'string') ?
+                                     plot.key : plot.key[0]"
                                 >
+                                  <csv-plot
+                                    :csvsProp=artifact.urlsOrContents
+                                    :areUrlsProp="false"
+                                    :datasetProp=plot
+                                    :labelProp="artifact.xlabel">
+                                  </csv-plot>
+                                </div>
+                              </div>
+                              <div v-else>
+                                <csv-plot
+                                  :csvsProp=[artifact.content]
+                                  :areUrlsProp="false"
+                                  :datasetProp={}
+                                  :labelProp={}>
+                                </csv-plot>
+                              </div>
+
+                            </div>
+
+                            <!-- show viplab grid plot -->
+                            <div
+                              v-if="artifact.MIMEtype === 'application/x-vgfc'"
+                              ref="outPartcontent"
+                              class="outPartcontent"
+                            >
+                              <grid-plot
+                                :plotData="base64url.decode(artifact.content)">
+                              </grid-plot>
+                            </div>
+                            <!-- show viplab 2d plot -->
+                            <div
+                              v-if="artifact.MIMEtype === 'application/x-vgf'"
+                              ref="outPartcontent"
+                              class="outPartcontent"
+                            >
+                              <plot-2d :plotData="base64url.decode(artifact.content)"></plot-2d>
+                            </div>
+
+                          </div>
+                          <!-- Render s3 files that have no content-element-->
+                          <div v-else>
+                            <div v-if="artifact.MIMEtype === 'application/vnd.kitware'">
+                                <vtk-component
+                                    v-if="artifact.urlsOrContents"
+                                    :propFiles=artifact.urlsOrContents
+                                ></vtk-component>
+                                <vtk-component
+                                    v-else-if="!artifact.urlsOrContents"
+                                    :propFiles=[artifact.url]
+                                ></vtk-component>
+                            </div>
+                            <div
+                              v-else-if="
+                                artifact.MIMEtype !== 'image/png' &&
+                                artifact.MIMEtype !== 'image/jpeg' &&
+                                ( artifact.MIMEtype === 'text/plain' ||
+                                  artifact.MIMEtype === 'application/json')"
+                              ref="outPartcontent"
+                              class="outPartcontent"
+                            >
+                              <div v-if="promiseError.get(artifact.url)">
+                                Error: {{ promiseError.get(artifact.url).message }}
+                              </div>
+                              <div v-else-if="isLoading.get(artifact.url)">
+                                Loading...
+                              </div>
+                              <div v-else-if="!isLoading.get(artifact.url)">
                                   <ace-editor-component
                                     :isParameter="false"
                                     :isHandlebar="false"
                                     :readonly="true"
-                                    :lang="(artifact.MIMEtype == 'application/json') ?
+                                    :lang="(artifact.MIMEtype === 'application/json') ?
                                       'json' : 'text'"
                                     :item='{
                                       "identifier" : "Editor" + artifact.identifier,
-                                      "content" : artifact.content,
+                                      "content" : s3Contents.get(artifact.url),
                                       "path" : artifact.path
                                     }'
+                                    :ref="artifact.path"
                                   ></ace-editor-component>
-                                </div>
-                                <div
-                                  v-if="artifact.MIMEtype == 'text/uri-list'"
-                                  ref="outPartcontent"
-                                  class="outPartcontent"
-                                >
-                                  Links:
-                                  <ul>
-                                    <li v-for="(link, link_index) in getLinks(artifact.content)"
-                                        :key="'uri' + artifact.identifier + link_index">
-                                      <div class="d-flex justify-content-between">
-                                        <a target="_blank" rel="noopener noreferrer"
-                                           :href="link">
-                                          {{ link }}
-                                        </a>
-                                        <b-button class="float-right"
-                                                  variant="outline-primary"
-                                                  @click="downloadFromLink(link)">
-                                          <b-icon icon="download" aria-hidden="true"></b-icon>
-                                        </b-button>
-                                      </div>
-                                    </li>
-                                  </ul>
-                                </div>
-
-                                <div v-if="artifact.MIMEtype == 'application/vnd.kitware'">
-                                    <vtk-component
-                                        v-if="artifact.urlsOrContents"
-                                        :propFiles=artifact.urlsOrContents
-                                    ></vtk-component>
-                                    <vtk-component
-                                        v-else-if="!artifact.urlsOrContents"
-                                        :propFiles=[artifact.content]
-                                    ></vtk-component>
-                                </div>
-
-                                <div
-                                  v-if="
-                                    artifact.MIMEtype === 'image/png' ||
-                                    artifact.MIMEtype === 'image/jpeg'"
-                                  ref="outPartcontent"
-                                  class="outPartcontent"
-                                >
-                                  <img :src="imagesrc(artifact.content, artifact.MIMEtype)" />
-                                </div>
-                                <div
-                                  v-if="artifact.MIMEtype === 'text/csv'"
-                                  ref="outPartcontent"
-                                  class="outPartcontent"
-                                >
-                                  <div v-if="artifact.plots">
-                                    <div v-for="plot in artifact.plots"
-                                         :key="(typeof plot.key == 'string') ?
-                                         plot.key : plot.key[0]"
-                                    >
-                                      <csv-plot
-                                        :csvsProp=artifact.urlsOrContents
-                                        :areUrlsProp="false"
-                                        :datasetProp=plot
-                                        :labelProp="artifact.xlabel">
-                                      </csv-plot>
-                                    </div>
-                                  </div>
-                                  <div v-else>
-                                    <csv-plot
-                                      :csvsProp=[artifact.content]
-                                      :areUrlsProp="false"
-                                      :datasetProp={}
-                                      :labelProp={}>
-                                    </csv-plot>
-                                  </div>
-
-                                </div>
-
-                                <!-- show viplab grid plot -->
-                                <div
-                                  v-if="artifact.MIMEtype === 'application/x-vgfc'"
-                                  ref="outPartcontent"
-                                  class="outPartcontent"
-                                >
-                                  <grid-plot
-                                    :plotData="base64url.decode(artifact.content)">
-                                  </grid-plot>
-                                </div>
-                                <!-- show viplab 2d plot -->
-                                <div
-                                  v-if="artifact.MIMEtype === 'application/x-vgf'"
-                                  ref="outPartcontent"
-                                  class="outPartcontent"
-                                >
-                                  <plot-2d :plotData="base64url.decode(artifact.content)"></plot-2d>
-                                </div>
-
                               </div>
-                              <!-- Render s3 files that have no content-element-->
+
+                            </div>
+                            <div v-else-if="artifact.MIMEtype === 'text/csv'">
+                              <div v-if="artifact.plots">
+                                <div v-for="plot in artifact.plots"
+                                     :key="(typeof plot.key == 'string') ?
+                                       plot.key : plot.key[0]">
+                                  <csv-plot
+                                    :csvsProp=artifact.urlsOrContents
+                                    :areUrlsProp="true"
+                                    :datasetProp=plot
+                                    :labelProp="artifact.xlabel">
+                                  </csv-plot>
+                                </div>
+                              </div>
                               <div v-else>
-                                <div v-if="artifact.MIMEtype == 'application/vnd.kitware'">
-                                    <vtk-component
-                                        v-if="artifact.urlsOrContents"
-                                        :propFiles=artifact.urlsOrContents
-                                    ></vtk-component>
-                                    <vtk-component
-                                        v-else-if="!artifact.urlsOrContents"
-                                        :propFiles=[artifact.url]
-                                    ></vtk-component>
-                                </div>
-                                <div
-                                  v-else-if="
-                                    artifact.MIMEtype !== 'image/png' &&
-                                    artifact.MIMEtype !== 'image/jpeg' &&
-                                    ( artifact.MIMEtype == 'text/plain' ||
-                                      artifact.MIMEtype == 'application/json')"
-                                  ref="outPartcontent"
-                                  class="outPartcontent"
-                                >
-                                  <div v-if="promiseError.get(artifact.url)">
-                                    Error: {{ promiseError.get(artifact.url).message }}
-                                  </div>
-                                  <div v-else-if="isLoading.get(artifact.url)">
-                                    Loading...
-                                  </div>
-                                  <div v-else-if="!isLoading.get(artifact.url)">
-                                      <ace-editor-component
-                                        :isParameter="false"
-                                        :isHandlebar="false"
-                                        :readonly="true"
-                                        :lang="(artifact.MIMEtype == 'application/json') ?
-                                          'json' : 'text'"
-                                        :item='{
-                                          "identifier" : "Editor" + artifact.identifier,
-                                          "content" : s3Contents.get(artifact.url),
-                                          "path" : artifact.path
-                                        }'
-                                        :ref="artifact.path"
-                                      ></ace-editor-component>
-                                  </div>
+                                <csv-plot
+                                  :csvsProp=[artifact.url]
+                                  :areUrlsProp="true"
+                                  :datasetProp={}
+                                  :labelProp={}>
+                                </csv-plot>
+                              </div>
+                            </div>
+                            <div v-else-if="
+                              artifact.MIMEtype === 'image/png' ||
+                              artifact.MIMEtype === 'image/jpeg'">
+                              <img
+                                :src="artifact.url"
+                                :ref="artifact.path"/>
+                            </div>
+                            <div v-else>
 
-                                </div>
-                                <div v-else-if="artifact.MIMEtype == 'text/csv'">
-                                  <div v-if="artifact.plots">
-                                    <div v-for="plot in artifact.plots"
-                                         :key="(typeof plot.key == 'string') ?
-                                           plot.key : plot.key[0]">
-                                      <csv-plot
-                                        :csvsProp=artifact.urlsOrContents
-                                        :areUrlsProp="true"
-                                        :datasetProp=plot
-                                        :labelProp="artifact.xlabel">
-                                      </csv-plot>
+                              <div v-if="promiseError.get(artifact.url)">
+                                Error: {{ promiseError.get(artifact.url).message }}
+                              </div>
+                              <div v-else-if="isLoading.get(artifact.url)">
+                                Loading...
+                              </div>
+                              <div v-else-if="!isLoading.get(artifact.url)">
+                                <div>
+                                    <div
+                                      v-if="artifact.MIMEtype === 'application/x-vgfc'"
+                                      ref="outPartcontent"
+                                      class="outPartcontent"
+                                    >
+                                      <grid-plot :plotData="s3Contents.get(artifact.url)"
+                                      ></grid-plot>
+                                    </div>
+                                    <!-- show viplab 2d plot -->
+                                    <div
+                                      v-if="artifact.MIMEtype === 'application/x-vgf'"
+                                      ref="outPartcontent"
+                                      class="outPartcontent"
+                                    >
+                                      <plot-2d :plotData="s3Contents.get(artifact.url)">
+                                      </plot-2d>
                                     </div>
                                   </div>
-                                  <div v-else>
-                                    <csv-plot
-                                      :csvsProp=[artifact.url]
-                                      :areUrlsProp="true"
-                                      :datasetProp={}
-                                      :labelProp={}>
-                                    </csv-plot>
-                                  </div>
-                                </div>
-                                <div v-else-if="
-                                  artifact.MIMEtype == 'image/png' ||
-                                  artifact.MIMEtype == 'image/jpeg'">
-                                  <img
-                                    :src="artifact.url"
-                                    :ref="artifact.path"/>
-                                </div>
-                                <div v-else>
-
-                                  <div v-if="promiseError.get(artifact.url)">
-                                    Error: {{ promiseError.get(artifact.url).message }}
-                                  </div>
-                                  <div v-else-if="isLoading.get(artifact.url)">
-                                    Loading...
-                                  </div>
-                                  <div v-else-if="!isLoading.get(artifact.url)">
-                                    <div>
-                                        <div
-                                          v-if="artifact.MIMEtype === 'application/x-vgfc'"
-                                          ref="outPartcontent"
-                                          class="outPartcontent"
-                                        >
-                                          <grid-plot :plotData="s3Contents.get(artifact.url)"
-                                          ></grid-plot>
-                                        </div>
-                                        <!-- show viplab 2d plot -->
-                                        <div
-                                          v-if="artifact.MIMEtype === 'application/x-vgf'"
-                                          ref="outPartcontent"
-                                          class="outPartcontent"
-                                        >
-                                          <plot-2d :plotData="s3Contents.get(artifact.url)">
-                                          </plot-2d>
-                                        </div>
-                                      </div>
-                                  </div>
-
-                                </div>
                               </div>
-                            </b-tab>
-                          </b-tabs>
-                        </b-card>
-                      </div>
-                    </div>
-                  </b-tab>
-                  <b-tab
-                    title="Downloads"
-                    ref="artifact"
-                    class="artifact"
-                    v-if="returnedUnmodifiedArtifacts.artifacts.length > 0"
-                  >
-                    <div id="downloadFiles">
-                      <h3>Files to Download</h3>
-                      <ul>
-                        <li
-                          v-for="(artifact) in
-                            filteredDownloadArtifacts(returnedUnmodifiedArtifacts.artifacts)"
-                          :key="artifact.identifier+'Download'"
-                        >
-                          <a v-if="(artifact.type !== 's3file')"
-                            href="#"
-                            @click="
-                              save(
-                                artifact.path,
-                                artifact.identifier,
-                                artifact.MIMEtype
-                              )
-                            "
-                            >{{ artifact.path }}</a
-                          >
-                          <a v-else
-                             :href="artifact.url"
-                          >{{ artifact.path }}</a>
 
-                        </li>
-                      </ul>
-                    </div>
-                  </b-tab>
-                </b-tabs>
-              </b-card>
-            </v-wait>
-          </div>
+                            </div>
+                          </div>
+                        </q-tab-panel>
+                      </q-tab-panels>
+                    </q-card>
+                  </div>
+                </div>
+              </q-tab-panel>
+              <q-tab-panel
+                name="download"
+                ref="artifact"
+                class="artifact"
+                v-if="returnedUnmodifiedArtifacts.artifacts.length > 0"
+              >
+                <div id="downloadFiles">
+                  <h3>Files to Download</h3>
+                  <ul>
+                    <li
+                      v-for="(artifact) in
+                        filteredDownloadArtifacts(returnedUnmodifiedArtifacts.artifacts)"
+                      :key="artifact.identifier+'Download'"
+                    >
+                      <a v-if="(artifact.type !== 's3file')"
+                        href="#"
+                        @click="
+                          save(
+                            artifact.path,
+                            artifact.identifier,
+                            artifact.MIMEtype
+                          )
+                        "
+                        >{{ artifact.path }}</a
+                      >
+                      <a v-else
+                         :href="artifact.url"
+                      >{{ artifact.path }}</a>
+
+                    </li>
+                  </ul>
+                </div>
+              </q-tab-panel>
+            </q-tab-panels>
+          </q-card>
         </div>
       </div>
-      </div>
-    </div>
+      </q-page-container>
+      <q-footer>
+        <q-toolbar class="justify-between">
+            <q-btn-group>
+              <q-btn class="btn-row">
+                <q-tooltip anchor="top middle">Download backup of changes</q-tooltip>
+                <BIconDownload
+                  aria-hidden="true"
+                  @click="download"
+                ></BIconDownload>
+              </q-btn>
+              <input
+                type="file"
+                ref="upload"
+                style="display: none"
+                @change="upload"
+                accept="application/JSON"
+              />
+              <q-btn
+                class="btn btn-secondary file btn-row"
+                @click="$refs.upload.click()"
+              >
+                <q-tooltip anchor="top middle">Upload of previously downloaded backup</q-tooltip>
+                <BIconUpload aria-hidden="true"></BIconUpload>
+              </q-btn>
+            </q-btn-group>
+            <q-btn-group class="self-end" >
+              <q-btn class="btn-row"
+                     id="maximize-button"
+                     @click="maximize"
+                     v-if="outputFiles !== ''">
+                <q-tooltip anchor="top middle" v-if="maximized">Minimize</q-tooltip>
+                <q-tooltip anchor="top middle" v-else>Maximize</q-tooltip>
+                <BIconFullscreen v-if="!maximized" aria-hidden="true"></BIconFullscreen>
+                <BIconFullscreenExit v-else  aria-hidden="true"></BIconFullscreenExit>
+              </q-btn>
+              <q-btn v-if="$config.IS_STUDENT" class="btn-row"
+                     style="width:62.5px"
+                     variant="success"
+                     btn-variant="white">
+                <q-tooltip anchor="top middle">Save</q-tooltip>
+                <font-awesome-icon icon="save" />
+              </q-btn>
+              <q-btn class="btn-row"
+                     id="submit"
+                     variant="primary"
+                     :disabled="!formIsValid"
+                     @click="sendData">
+                <q-tooltip anchor="top middle">Run</q-tooltip>
+                <BIconPlay v-if="!waitingResponse" aria-hidden="true"></BIconPlay>
+                <spring-spinner v-else
+                  slot="waiting"
+                  :animation-duration="3000"
+                  :size="25"
+                  color="#fff"
+                />
+              </q-btn>
+            </q-btn-group>
+        </q-toolbar>
+      </q-footer>
+    </q-layout>
 </template>
 
 <script>
 // import Ace
 import { SpringSpinner } from 'epic-spinners';
-import { ValidationObserver } from 'vee-validate';
+import { Form } from 'vee-validate';
 import base64url from 'base64url';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
+import {
+  BIconChevronContract,
+  BIconChevronExpand,
+  BIconDownload,
+  BIconFileEarmarkCode,
+  BIconFileEarmarkDiff,
+  BIconFullscreen,
+  BIconFullscreenExit,
+  BIconInfoCircle,
+  BIconPlay,
+  BIconUpload,
+} from 'bootstrap-icons-vue';
+import { Loading } from 'quasar';
 import AceEditorComponent from '../../components/EditorComponent-Ace.vue';
 
 // own components
 import Parameters from '../../components/Parameters.vue';
-
 import GridPlot from '../../components/viplab-plots/gridplot/GridPlot.vue';
-
-// import $ from 'jquery';
-
 import VtkComponent from '../../components/vtk-plots/VtkComponent.vue';
 import Plot2d from '../../components/viplab-plots/plot2d/plot2d.vue';
 import CsvPlot from '../../components/csv-plots/CsvPlot.vue';
@@ -607,18 +606,30 @@ const Handlebars = require('handlebars');
 
 // const Base64 = require('js-base64');
 
+// noinspection JSUnusedGlobalSymbols
 export default {
-  name: 'app',
+  name: 'ViPLab',
   components: {
+    FontAwesomeIcon,
     SpringSpinner,
     Parameters,
     GridPlot,
     VtkComponent,
     Plot2d,
     CsvPlot,
-    ValidationObserver,
+    VForm: Form,
     AceEditorComponent,
     AnsiOutput,
+    BIconChevronContract,
+    BIconChevronExpand,
+    BIconInfoCircle,
+    BIconFileEarmarkDiff,
+    BIconFileEarmarkCode,
+    BIconPlay,
+    BIconDownload,
+    BIconUpload,
+    BIconFullscreen,
+    BIconFullscreenExit,
   },
   data() {
     return {
@@ -631,18 +642,23 @@ export default {
       errorFiles: '',
       maximized: false,
       file: null,
-      asForm: true,
+      showTemplateRendered: false,
       isPartParameters: 0,
       waitingResponse: false,
       statusMessage: { timestamp: '2022-04-21T06:30+01:00', message: 'Waiting...' },
       s3Contents: new Map(),
       isLoading: new Map(),
       promiseError: new Map(),
+      selectedInputTab: '',
+      selectedOutputTab: 'stdout',
+      selectedVisualizationTab: '',
+      formIsValid: false,
     };
   },
   watch: {
     json: {
-      handler(val) {
+      handler(val, oldvalue) {
+        console.log(val);
         this.json = val;
         // update Vuex Store
         this.$store.commit('updateJsonTemplate', val);
@@ -654,17 +670,14 @@ export default {
   computed: {
     json: {
       get() {
-        this.$forceUpdate();
         return this.$store.state.jsonTemplate;
       },
       set(newValue) {
         this.$store.commit('updateJsonTemplate', newValue);
-        this.$forceUpdate();
       },
     },
     token: {
       get() {
-        this.$forceUpdate();
         return this.$store.state.token;
       },
       set(newValue) {
@@ -673,7 +686,6 @@ export default {
     },
     dataTemplate: {
       get() {
-        this.$forceUpdate();
         return this.$store.state.dataTemplate;
       },
       set(newValue) {
@@ -682,7 +694,6 @@ export default {
     },
     ws: {
       get() {
-        this.$forceUpdate();
         return this.$store.state.ws;
       },
       set(newValue) {
@@ -699,13 +710,11 @@ export default {
     },
     /* return parameters section of json file */
     parsedParametersJson() {
-      const parsed = this.json.parameters;
-      return parsed;
+      return this.json.parameters;
     },
     /* return files section of json file */
     parsedFilesJson() {
-      const parsed = this.json.files;
-      return parsed;
+      return this.json.files;
     },
     showHeader() {
       if (typeof this.json.metadata !== 'undefined') {
@@ -717,6 +726,7 @@ export default {
     },
   },
   methods: {
+    base64url,
     // Make the function wait until the connection is made...
     waitForSocketConnection(context, socket, callback) {
       setTimeout(() => {
@@ -822,7 +832,7 @@ export default {
               this.statusMessage = data.content;
               if (this.statusMessage.status !== 'info') {
                 // stop waiting/ progress bar
-                this.$wait.end('wait for ws response');
+                Loading.hide();
                 this.waitingResponse = false;
                 // show error in popup
                 this.$alert(this.statusMessage.message, '', this.statusMessage.status);
@@ -835,7 +845,7 @@ export default {
 
         if (this.outputFiles !== '' || this.errorFiles !== '' || this.returnedOutputJson !== '') {
           // stop waiting
-          this.$wait.end('wait for ws response');
+          Loading.hide();
           this.waitingResponse = false;
         }
       };
@@ -864,16 +874,17 @@ export default {
       );
     },
     /** send data to webserver for requesting the solution */
+
     sendData() {
       // reset result variables
       this.outputFiles = '';
       this.errorFiles = '';
       this.returnedOutputJson = '';
       this.returnedUnmodifiedArtifacts = '';
+      this.selectedVisualizationTab = '';
 
       console.log(`sendData ${this.outputFiles}`);
 
-      document.getElementById('submit').disabled = true;
       const task = {
         type: 'create-computation',
         content: {
@@ -885,7 +896,7 @@ export default {
       this.ws.send(JSON.stringify(task));
 
       // start waiting
-      this.$wait.start('wait for ws response');
+      Loading.show();
       this.waitingResponse = true;
 
       return false;
@@ -900,7 +911,7 @@ export default {
       };
       this.ws.send(JSON.stringify(cancel));
       // stop waiting
-      this.$wait.end('wait for ws response');
+      Loading.hide();
       this.waitingResponse = false;
     },
     generateComputationTask() {
@@ -971,58 +982,57 @@ export default {
     },
     /** process the result before displaying it in the DOM */
     displayResult(result) {
-      if (result.result.status === 'final') {
-        document.getElementById('submit').disabled = false;
-      }
 
       // if the first result came back, set the whole object, else, only add the new artifacts to the existing object
       // use JSON.parse(JSON.stringify(...)) to make sure a copy of the data is made, such that not only a reference is used
       if (this.returnedOutputJson === '') {
-        this.returnedOutputJson = JSON.parse(JSON.stringify(result.result));
-        this.returnedUnmodifiedArtifacts = JSON.parse(JSON.stringify(result.result));
-      } else {
-        // TODO: Muss eventuell mit this.$set gemacht werden, damit gui auch geupdated wird; nötig erst wenn intermediate results im Backend möglich
-        this.returnedOutputJson.artifacts = this.returnedOutputJson.artifacts.concat(JSON.parse(JSON.stringify(result.result.artifacts)));
-        this.returnedUnmodifiedArtifacts.artifacts = this.returnedUnmodifiedArtifacts.artifacts.concat(JSON.parse(JSON.stringify(result.result.artifacts)));
+        this.returnedOutputJson = {
+          identifier: result.result.identifier,
+          version: result.result.version,
+          computation: result.result.computation,
+          status: 'final',
+          timestamp: '',
+          output: {
+            stdout: '',
+            stderr: '',
+          },
+          artifacts: [],
+        };
+        this.returnedUnmodifiedArtifacts = JSON.parse(JSON.stringify(this.returnedOutputJson));
       }
+      this.returnedUnmodifiedArtifacts.artifacts = this.returnedUnmodifiedArtifacts.artifacts.concat(JSON.parse(JSON.stringify(result.result.artifacts)));
 
       this.returnedUnmodifiedArtifacts.artifacts.sort((a, b) => a.path.localeCompare(b.path));
 
       // filter result such that only specified results are displayed
-      let viewer = [];
-      if (typeof this.json.metadata !== 'undefined') {
-        if (typeof this.json.metadata.output !== 'undefined') {
-          if (typeof this.json.metadata.output.viewer !== 'undefined') {
-            viewer = this.json.metadata.output.viewer;
-          }
-        }
-      }
+      const viewer = this.json?.metadata?.output?.viewer ?? [];
+      let returnedArtifacts = JSON.parse(JSON.stringify(result.result.artifacts));
       if (!viewer.includes('Image')) {
-        this.returnedOutputJson.artifacts = this.returnedOutputJson.artifacts.filter(
+        returnedArtifacts = returnedArtifacts.filter(
           (value) => value.MIMEtype !== 'image/png' || value.MIMEtype !== 'image/jpeg',
         );
       }
       if (!viewer.includes('ParaView')) {
-        this.returnedOutputJson.artifacts = this.returnedOutputJson.artifacts.filter(
+        returnedArtifacts = returnedArtifacts.filter(
           (value) => value.MIMEtype !== 'application/vnd.kitware',
         );
       }
       if (!viewer.includes('ViPLabGraphics')) {
-        this.returnedOutputJson.artifacts = this.returnedOutputJson.artifacts.filter(
+        returnedArtifacts = returnedArtifacts.filter(
           (value) => (value.MIMEtype !== 'application/x-vgf')
             && (value.MIMEtype !== 'application/x-vgf3')
             && (value.MIMEtype !== 'application/x-vgfc'),
         );
       }
       if (!viewer.includes('CSV')) {
-        this.returnedOutputJson.artifacts = this.returnedOutputJson.artifacts.filter(
+        returnedArtifacts = returnedArtifacts.filter(
           (value) => value.MIMEtype !== 'text/csv',
         );
       }
 
       /* eslint no-param-reassign: ["error", { "props": false }] */
       // process vtk-files with base64-content
-      this.returnedOutputJson.artifacts.forEach((item) => {
+      returnedArtifacts.forEach((item) => {
         if (item.MIMEtype === 'application/vnd.kitware') {
           if (item.content) {
             // generate Object-URLs of the base64url encoded content
@@ -1045,28 +1055,20 @@ export default {
             const blob = new Blob(byteArrays, { type: 'application/vnd.kitware' });
             // generate file from blob to retain the file name with the correct extension (for usage in vtk-component)
             const file = new File([blob], 'earth.vtp');
-            const blobUrl = URL.createObjectURL(file);
-            item.content = blobUrl;
+            item.content = URL.createObjectURL(file);
           }
         }
       });
 
       // process connected vtu/vtk & csv files
-      let connectedVtks = {};
-      let { artifacts } = this.returnedOutputJson;
+      const connectedVtks = {};
+      const { artifacts } = this.returnedOutputJson;
       // isNew flag to ensure that connected files are only added once
-      artifacts.forEach( (artifact) => {
+      artifacts.forEach((artifact) => {
         if (artifact.basename) {
           connectedVtks[artifact.basename] = artifact;
           connectedVtks[artifact.basename].isNew = false;
         }
-      });
-
-      // sort result artifacts alphabetically to make sure that connected files are in correct order
-      artifacts.sort((a, b) => {
-        let a_path = a.path ?? a.basename;
-        let b_path = b.path ?? b.basename;
-        return a_path.localeCompare(b_path);
       });
 
       // get basenames for collections of files
@@ -1095,6 +1097,7 @@ export default {
             connectedVtks[currentBasename] = {};
             connectedVtks[currentBasename].type = 's3file';
             connectedVtks[currentBasename].basename = currentBasename;
+            connectedVtks[currentBasename].identifier = this.uuid();
             connectedVtks[currentBasename].urlsOrContents = [];
             connectedVtks[currentBasename].plots = currentConfig.plots;
             connectedVtks[currentBasename].xlabel = currentConfig.xlabel;
@@ -1104,46 +1107,37 @@ export default {
         }
 
         // group results according to the available basenames
-        for (let a = 0; a < artifacts.length; a += 1) {
-          if ((artifacts[a].MIMEtype === 'application/vnd.kitware' || artifacts[a].MIMEtype === 'text/csv') && !artifacts[a].isConnected) {
-            const { path } = artifacts[a];
+        for (let a = 0; a < returnedArtifacts.length; a += 1) {
+          if (returnedArtifacts[a].MIMEtype === 'application/vnd.kitware'
+              || returnedArtifacts[a].MIMEtype === 'text/csv') {
+            const { path } = returnedArtifacts[a];
             const lastIndex = path.lastIndexOf('/');
-            const filenamePart = path.substr(lastIndex + 1, path.length);
+            const filenamePart = path.substring(lastIndex + 1, path.length);
 
             for (let base = 0; base < basenames.length; base += 1) {
               const currentBasename = basenames[base];
               // filename has to start with basename
               if (filenamePart.startsWith(currentBasename)) {
-                connectedVtks[currentBasename].type = artifacts[a].type;
-                connectedVtks[currentBasename].MIMEtype = artifacts[a].MIMEtype;
+                connectedVtks[currentBasename].type = returnedArtifacts[a].type;
+                // connectedVtks[currentBasename].identifier = returnedArtifacts[a].identifier;
+                connectedVtks[currentBasename].MIMEtype = returnedArtifacts[a].MIMEtype;
                 connectedVtks[currentBasename].basename = currentBasename;
-                if (artifacts[a].url) {
-                  connectedVtks[currentBasename].urlsOrContents.push(artifacts[a].url);
+                if (returnedArtifacts[a].url) {
+                  connectedVtks[currentBasename].urlsOrContents.push(returnedArtifacts[a].url);
                 } else {
-                  connectedVtks[currentBasename].urlsOrContents.push(artifacts[a].content);
+                  connectedVtks[currentBasename].urlsOrContents.push(returnedArtifacts[a].content);
                 }
-                artifacts[a].inCollection = true;
+                returnedArtifacts[a].inCollection = true;
               }
             }
           }
         }
 
-        // If config contains output, that wasn't sent: remove from connectedVtks so ot isn't shown in gui
-        const tmpConnectedFiles = {};
-        Object.keys(connectedVtks).forEach((fileGroupKey) => {
-          const value = connectedVtks[fileGroupKey];
-          if (value.urlsOrContents.length > 0) {
-            tmpConnectedFiles[fileGroupKey] = connectedVtks[fileGroupKey];
-          }
-        });
-        connectedVtks = tmpConnectedFiles;
-
         // delete all vtk and csv artifacts that are part of a collection
-        artifacts = this.returnedOutputJson.artifacts;
-        let b = artifacts.length - 1;
+        let b = returnedArtifacts.length - 1;
         while (b >= 0) {
-          if (artifacts[b].inCollection) {
-            artifacts.splice(b, 1);
+          if (returnedArtifacts[b].inCollection) {
+            returnedArtifacts.splice(b, 1);
           }
           b -= 1;
         }
@@ -1154,16 +1148,19 @@ export default {
           if (connectedVtks[connectedFilesKeys[c]].isNew && connectedVtks[connectedFilesKeys[c]].urlsOrContents.length > 0) {
             this.returnedOutputJson.artifacts.push(connectedVtks[connectedFilesKeys[c]]);
           }
+          if (connectedVtks[connectedFilesKeys[c]].urlsOrContents.length > 1) {
+            connectedVtks[connectedFilesKeys[c]].urlsOrContents.sort((a, b) => a.localeCompare(b));
+          }
         }
       }
 
       // filter returnedOutputJson to only include displayable results
       const displayableMIMEtypes = ['text/plain', 'text/csv', 'text/uri-list', 'image/png', 'image/jpeg', 'application/x-vgf', 'application/x-vgf3', 'application/x-vgfc', 'application/vnd.kitware', 'application/json'];
-      this.returnedOutputJson.artifacts = this.returnedOutputJson.artifacts.filter(
+      returnedArtifacts = returnedArtifacts.filter(
         (value) => displayableMIMEtypes.includes(value.MIMEtype),
       );
 
-      Object.values(this.returnedOutputJson.artifacts).forEach((currentArtifact) => {
+      Object.values(returnedArtifacts).forEach((currentArtifact) => {
         if (currentArtifact.type === 's3file') {
           if (currentArtifact.MIMEtype === 'text/plain' || currentArtifact.MIMEtype === 'application/json') {
             this.getContentFromS3(currentArtifact.url);
@@ -1172,7 +1169,16 @@ export default {
           }
         }
       });
-
+      returnedArtifacts.forEach((artifact) => this.returnedOutputJson.artifacts.push(artifact));
+      this.returnedOutputJson.artifacts.sort((a, b) => {
+        const a_path = a.path ?? a.basename;
+        const b_path = b.path ?? b.basename;
+        return a_path.localeCompare(b_path);
+      });
+      if (this.selectedVisualizationTab === '' && this.filteredArtifacts(this.returnedOutputJson.artifacts).length > 0) {
+        this.selectedVisualizationTab = this.filteredArtifacts(this.returnedOutputJson.artifacts)[0].identifier;
+      }
+      // TODO: Vars nicht überschreiben, sondern ergänzen für intermediate
       this.outputFiles = this.outputFiles.concat(base64url.decode(result.result.output.stdout));
       this.errorFiles = this.errorFiles.concat(base64url.decode(result.result.output.stderr));
       this.$forceUpdate();
@@ -1227,9 +1233,7 @@ export default {
           }
         } else if (item.identifier === identifier) {
           // handle files that were downloaded from s3
-          let itemContent = '';
-          itemContent = item.url;
-          content = itemContent;
+          content = item.url;
         }
       });
 
@@ -1269,7 +1273,7 @@ export default {
       }
       return false;
     },
-    /** Maximize the window, meaning that the two collumns are displayed underneath each other */
+    /** Maximize the window, meaning that the two columns are displayed underneath each other */
     maximize() {
       this.maximized = !this.maximized;
     },
@@ -1279,20 +1283,22 @@ export default {
       const taskJson = {};
       taskJson.template = this.json.identifier;
       const args = [];
-      Object.values(this.json.parameters).forEach((param) => {
-        const arg = {};
-        if (param.selected) {
-          arg.identifier = param.identifier;
-          arg.value = param.selected;
-        } else if (param.value) {
-          arg.identifier = param.identifier;
-          arg.value = param.value;
-        } else {
-          arg.identifier = param.identifier;
-          arg.value = '';
-        }
-        args.push(arg);
-      });
+      if (Object.hasOwn(this.json, 'parameters')) {
+        Object.values(this.json.parameters).forEach((param) => {
+          const arg = {};
+          if (param.selected) {
+            arg.identifier = param.identifier;
+            arg.value = param.selected;
+          } else if (param.value) {
+            arg.identifier = param.identifier;
+            arg.value = param.value;
+          } else {
+            arg.identifier = param.identifier;
+            arg.value = '';
+          }
+          args.push(arg);
+        });
+      }
       taskJson.arguments = args;
       const parts = [];
       Object.values(this.json.files).forEach((file) => {
@@ -1350,16 +1356,16 @@ export default {
               if (part.identifier === partId) {
                 // set content of parts
                 // this.json.files[f].parts[oldp].content = obj.parts[p].content;
-                this.$set(part, 'content', currentPart.content);
+                part.content = currentPart.content;
                 this.$forceUpdate();
                 // set parameters of parts
                 Object.values(part.parameters).forEach((parameterFromJson) => {
                   Object.values(currentPart.parameters).forEach((parameterFromObj) => {
                     if (parameterFromObj.identifier === parameterFromJson.identifier) {
                       if (parameterFromJson.selected) {
-                        this.$set(parameterFromJson, 'selected', parameterFromObj.selected);
+                        parameterFromJson.selected = parameterFromObj.selected;
                       } else {
-                        this.$set(parameterFromJson, 'value', parameterFromObj.value);
+                        parameterFromJson.value = parameterFromObj.value;
                       }
                     }
                   });
@@ -1384,7 +1390,7 @@ export default {
       // add value-item to parameters with mode == any
       if (mode === 'any') {
         // create reactive object value in curr with curr.default as content
-        this.$set(currentParameter, 'value', currentParameter.default);
+        currentParameter.value = currentParameter.default;
       } else {
         // add selected-item to parameters with mode == fixed
         const arr = [];
@@ -1395,34 +1401,32 @@ export default {
           }
         });
         if (currentParameter.metadata.guiType === 'radio' || (currentParameter.metadata.guiType === 'dropdown' && !currentParameter.multiple) || (currentParameter.metadata.guiType === 'input_field')) {
-          this.$set(currentParameter, 'selected', arr[0]);
+          [currentParameter.selected] = arr;
         } else {
-          this.$set(currentParameter, 'selected', arr);
+          currentParameter.selected = arr;
         }
       }
     },
     // switch between the form (to modify the parameters) and the handlebar template with the filled out parameters
     switchParameterView() {
-      this.asForm = !this.asForm;
+      this.showTemplateRendered = !this.showTemplateRendered;
     },
     // fill in content of handlebar template with selected parameter values return it
     showHandlebarsTemplate(part, forSend = false) {
       // To disable Mustache HTML-escaping behaviour, use three curly brackets, instead of two!
       // If the template should be displayed
       // TODO: is this still needed in handlebars?
-      if (!this.asForm || forSend) {
+      if (this.showTemplateRendered || forSend) {
         if (part.content !== '') {
           const handlebarsTemplate = base64url.decode(part.content);
           const view = {};
           // Get values that will be substituted into the template
           Object.values(part.parameters).forEach((currentParam) => {
-            const currentValue = currentParam.value || currentParam.selected;
-            view[currentParam.identifier] = currentValue;
+            view[currentParam.identifier] = currentParam.value || currentParam.selected;
           });
           // Substitute values in handlebars template
           const template = Handlebars.compile(handlebarsTemplate);
-          const output = template(view);
-          return output;
+          return template(view);
         }
       }
       /** Get Content from separate file */
@@ -1456,8 +1460,7 @@ export default {
     },
     getLinks(base64UriContent) {
       const decodedString = base64url.decode(base64UriContent);
-      const uriArray = decodedString.split('\n');
-      return uriArray;
+      return decodedString.split('\n');
     },
     downloadFromLink(dataurl) {
       const filename = dataurl.slice(dataurl.lastIndexOf('/') + 1, dataurl.length);
@@ -1494,10 +1497,9 @@ export default {
           }
         }
       }
-      const filtered = artifactsArray
+      return artifactsArray
         .filter((artifact) => (availableMIMEtypes.indexOf(artifact.MIMEtype) > -1))
         .filter((artifact) => filenamefilter.every((filterregex) => !filterregex.test(artifact.path)));
-      return filtered;
     },
 
     filteredDownloadArtifacts(artifactsArray) {
@@ -1515,9 +1517,8 @@ export default {
           }
         }
       }
-      const filtered = artifactsArray
+      return artifactsArray
         .filter((artifact) => filenamefilter.every((filterregex) => !filterregex.test(artifact.path)));
-      return filtered;
     },
   },
   created() {
@@ -1543,6 +1544,18 @@ export default {
   },
   mounted() {
     this.executeAfterDomLoaded();
+    this.selectedInputTab = this.json.files[0].identifier;
+    // Keep formIsValid in sync with the vee-validate form's meta.valid, which
+    // updates reactively whenever a field value changes. The watcher must be
+    // created here (not via the `watch` option), because $refs is not reactive
+    // in Vue 3 and is only guaranteed to be set once the component is mounted.
+    this.$watch(
+      () => this.$refs.vform?.meta?.valid,
+      (val) => {
+        this.formIsValid = !!val;
+      },
+      { immediate: true },
+    );
   },
 };
 </script>
@@ -1559,7 +1572,7 @@ body {
     border-radius: calc(0.25rem - 1px);
     background:#fff;
     overflow-y: auto;
-    height: 250px;
+    min-height: 150px;
     display: -webkit-flex;
     display: flex;
     justify-content: center;
@@ -1572,9 +1585,8 @@ body {
   }
 
   .sticky-button {
-    position: -webkit-sticky;
     position: sticky;
-    bottom: 0px;
+    bottom: 0;
     left: 74px;
     text-align: right;
     background: rgba(0,0,0,0.1);//rgba(255,255,255,0.7);
@@ -1607,12 +1619,11 @@ body {
 
   .side-to-side-div {
     /* make columns equal size when using minimize/maximize */
-    flex: 1 1 0px;
+    flex: 1 1 0;
     min-width: 0;
   }
 
   .sticky-div {
-    position: -webkit-sticky;
     position: sticky;
     top: 0;
   }

@@ -1,38 +1,43 @@
 <template>
   <div class="checkbox-component" :key="checkbox.identifier">
     <div class="item-name">{{ checkbox.metadata.name }}:</div>
-    <validation-provider :rules="`${onlyone ? 'checkboxOneOf|required' : (minone ? 'checkboxMinOne|required' : '')}`" v-slot="{ errors}">
+    <VField v-for="(check, index) in checkbox.options"
+            :name="checkbox.identifier"
+            type="checkbox"
+            :value="check.value"
+            :key="index"
+            v-model="vModel"
+            :rules="`${onlyone ? 'checkboxOneOf|required' : (minone ? 'checkboxMinOne|required' : '')}`"
+            v-slot="{ field, errors}">
       <div
         class="checkbox form-check custom-control custom-checkbox"
-        v-for="(check, index) in checkbox.options"
-        :key="index"
       >
         <input
           type="checkbox"
           class="form-check-input custom-control-input"
           :id="checkbox.identifier + '-' + index"
           :value="check.value"
-          v-model="vModel"
+          v-bind="field"
         />
         <label class="form-check-label custom-control-label" :for="checkbox.identifier + '-' + index">
           {{ check.text || check.value }}
         </label>
       </div>
       <span class="error">{{ errors[0] }}</span>
-    </validation-provider>
+    </VField>
   </div>
 </template>
 
 <script>
-import { ValidationProvider, extend } from 'vee-validate';
-import { required } from 'vee-validate/dist/rules';
+import { Field, defineRule } from 'vee-validate';
+import { required } from '@vee-validate/rules';
 
-extend('required', {
-  ...required,
-  message: 'This field is required',
-});
+defineRule(
+  'required',
+  (value) => (required(value) ? true : 'This field is required'),
+);
 
-extend('checkboxOneOf', (value) => {
+defineRule('checkboxOneOf', (value) => {
   // console.log("checkbox oneof " + value);
   if (value.length > 0 && value.length === 1) {
     return true;
@@ -40,7 +45,7 @@ extend('checkboxOneOf', (value) => {
   return 'Only choose one!';
 });
 
-extend('checkboxMinOne', (value) => {
+defineRule('checkboxMinOne', (value) => {
   if (value.length >= 1) {
     return true;
   }
@@ -50,7 +55,7 @@ extend('checkboxMinOne', (value) => {
 export default {
   name: 'CheckBox',
   components: {
-    ValidationProvider,
+    VField: Field,
   },
   props: {
     item: Object,
@@ -62,7 +67,7 @@ export default {
         return this.item.selected;
       },
       set(val) {
-        this.$set(this.item, 'selected', val);
+        this.item.selected = val;
         this.$forceUpdate();
         return this.vModel;
       },

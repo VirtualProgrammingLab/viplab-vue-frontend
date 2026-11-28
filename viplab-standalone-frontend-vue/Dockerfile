@@ -1,4 +1,4 @@
-FROM node:lts-alpine
+FROM node:26.13-alpine3.24
 
 # install simple http server for serving static content
 RUN npm install -g http-server

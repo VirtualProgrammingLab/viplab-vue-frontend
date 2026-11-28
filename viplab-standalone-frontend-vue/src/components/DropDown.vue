@@ -1,19 +1,27 @@
 <template>
   <div class="dropdown-component">
     <div class="item-name">{{ dropitem.metadata.name }}:</div>
-    <validation-provider :rules="`${onlyone ? 'dropdownOneOf|required' : (minone ? 'dropdownMinOne|required' : '')}`" v-slot="{ errors }">
+    <VField v-model="vModel"
+            type="select"
+            :name="dropitem.metadata.name"
+            :multiple="dropitem.multiple"
+            :rules="`${oneof ? 'dropdownOneOf|dropdownRequired' : (minone ? 'dropdownMinOne|dropdownRequired' : '')}`"
+            v-slot="{ errors, field, value }">
       <div class="dropdown form-group">
-        <select
-          class="form-control"
-          v-if="dropitem.multiple == true"
-          v-model="vModel"
-          multiple
+        <select class="form-control"
+          :id="dropitem.identifier"
+          :name="dropitem.metadata.name"
+          v-bind="field"
+          v-model="field.value"
+          :multiple="dropitem.multiple"
         >
           <option
             v-for="(disabled, index) in itemsDisabled(dropitem)"
             disabled
             :key="'dropdis' + ' ' + index"
             :label="disabled.text || disabled.value"
+            :value="disabled.value"
+
           >
             {{ disabled.value }}
           </option>
@@ -21,53 +29,43 @@
             v-for="(drop, index) in itemWithoutDisabled(dropitem)"
             :key="'drop' + ' ' + index"
             :label="drop.text || drop.value"
-          >
-            {{ drop.value }}
-          </option>
-        </select>
-        <select class="form-control" v-else v-model="vModel">
-          <option
-            v-for="(disabled, index) in itemsDisabled(dropitem)"
-            disabled
-            :key="'dropdis' + ' ' + index"
-            :label="disabled.text || disabled.value"
-          >
-            {{ disabled.value }}
-          </option>
-          <option
-            v-for="(drop, index) in itemWithoutDisabled(dropitem)"
-            :key="'drop' + ' ' + index"
-            :label="drop.text || drop.value"
+            :value="drop.value"
+            :selected="Array.isArray(value) ? value.includes(drop.value) : value === drop.value"
           >
             {{ drop.value }}
           </option>
         </select>
       </div>
       <span class="error">{{ errors[0] }}</span>
-    </validation-provider>
+    </VField>
   </div>
 </template>
 
 <script>
-import { ValidationProvider, extend } from 'vee-validate';
-import { required } from 'vee-validate/dist/rules';
+import { Field, defineRule } from 'vee-validate';
+import { required } from '@vee-validate/rules';
 
-extend('required', {
-  ...required,
-  message: 'This field is required',
-});
+defineRule(
+  'dropdownRequired',
+  // an explicitly provided empty string is a valid value for a dropdown
+  (value) => (value === '' || (Array.isArray(value) && value.includes('')) || required(value)
+    ? true
+    : 'This field is required'),
+  //(value) => { console.log("dropdown required " + value); return true; }
+);
 
-extend('dropdownOneOf', (value) => {
-  // console.log("dropdown oneof " + value);
+defineRule('dropdownOneOf', (value) => {
+  console.log("dropdown oneof " + value);
   if (!Array.isArray(value)) {
     return true;
   }
   return 'Only choose one!';
 });
 
-extend('dropdownMinOne', (value) => {
+defineRule('dropdownMinOne', (value) => {
   // console.log("dropdown minone  " + value);
-  if (value.length >= 1) {
+  // "" counts as a selected value, arrays need at least one entry
+  if (value === '' || (Array.isArray(value) && value.length >= 1)) {
     return true;
   }
   return 'Choose one or more!';
@@ -76,7 +74,7 @@ extend('dropdownMinOne', (value) => {
 export default {
   name: 'DropDown',
   components: {
-    ValidationProvider,
+    VField: Field,
   },
   props: {
     item: Object,
@@ -88,13 +86,12 @@ export default {
         return this.item.selected;
       },
       set(val) {
-        this.$set(this.item, 'selected', val);
-        this.$forceUpdate();
-        return this.vModel;
+        this.item.selected = val;
+        // return this.vModel;
       },
     },
-    onlyone() {
-      return this.dropitem.validation === 'onlyone';
+    oneof() {
+      return this.dropitem.validation === 'oneof';
     },
     minone() {
       return this.dropitem.validation === 'minone';
@@ -131,7 +128,11 @@ export default {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
-.error{
-  color: red;
-}
+  select {
+    overflow: auto;
+  }
+  .error{
+    color: red;
+  }
+
 </style>

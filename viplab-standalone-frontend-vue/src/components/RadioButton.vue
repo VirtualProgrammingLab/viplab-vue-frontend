@@ -18,7 +18,7 @@
         />
         <label
           class="form-check-label custom-control-label"
-          for="rad.identifier + 'RadioDis' + ' ' + index"
+          :for="rad.identifier + 'RadioDis' + ' ' + index"
           >{{ radio.text || radio.value }}</label
         >
       </div>
@@ -54,8 +54,7 @@ export default {
         return this.item.selected;
       },
       set(val) {
-        this.$set(this.item, 'selected', val);
-        this.$forceUpdate();
+        this.item.selected = val;
         return this.vModel;
       },
     },

@@ -1,29 +1,41 @@
 <template>
   <div class="togglebutton-component form-item toggle">
     <div class ="item-name">{{toggl.metadata.name}}:</div>
-    <validation-provider :rules="`${onlyone ? 'toggleOneOf|required' : (minone ? 'toggleMinOne|required' : '')}`" v-slot="{ errors}">
-      <div v-for="(toggle, index) in toggl.options" :key="'toggle'+ ' ' +index">
+    <VField v-for="(toggle, index) in toggl.options"
+            :name="toggl.identifier"
+            type="checkbox"
+            :value="toggle.value"
+            :key="index"
+            v-model="vModel"
+            :rules="`${onlyone ? 'toggleOneOf|required' : (minone ? 'toggleMinOne|required' : '')}`"
+            v-slot="{field, errors, meta}">
+      <div>
         <label>
           <p class="slider-label"> {{ toggle.text || toggle.value }}</p>
-          <input type="checkbox" :value="toggle.value" v-model="vModel">
+          <input
+            :id="toggl.identifier + '-' + index"
+            type="checkbox"
+            v-bind="field"
+            :value="toggle.value"
+          >
           <span class="slider"></span>
         </label>
       </div>
       <span class="error">{{ errors[0] }}</span>
-    </validation-provider>
+    </VField>
   </div>
 </template>
 
 <script>
-import { ValidationProvider, extend } from 'vee-validate';
-import { required } from 'vee-validate/dist/rules';
+import { Field, defineRule } from 'vee-validate';
+import { required } from '@vee-validate/rules';
 
-extend('required', {
-  ...required,
-  message: 'This field is required',
-});
+defineRule(
+  'required',
+  (value) => (required(value) ? true : 'This field is required'),
+);
 
-extend('toggleOneOf', (value) => {
+defineRule('toggleOneOf', (value) => {
   // console.log("toggle oneof " + value);
   if (value.length > 0 && value.length === 1) {
     return true;
@@ -31,7 +43,7 @@ extend('toggleOneOf', (value) => {
   return 'Only choose one!';
 });
 
-extend('toggleMinOne', (value) => {
+defineRule('toggleMinOne', (value) => {
   // console.log("toggle minone " + value);
   if (value.length >= 1) {
     return true;
@@ -42,7 +54,7 @@ extend('toggleMinOne', (value) => {
 export default {
   name: 'ToggleButton',
   components: {
-    ValidationProvider,
+    VField: Field,
   },
   props: {
     item: Object,
@@ -54,7 +66,7 @@ export default {
         return this.item.selected;
       },
       set(val) {
-        this.$set(this.item, 'selected', val);
+        this.item.selected = val;
         this.$forceUpdate();
         return this.vModel;
       },

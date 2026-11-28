@@ -48,35 +48,34 @@
       </div>
 
       <div ref="container"></div>
+      <div v-if="webglMissing" class="webgl-missing text-center">
+        WebGL is not available in this browser, the 3D view cannot be rendered.
+      </div>
 
       <div v-if="files.length > 1" class="file-controller text-center">
         <div class="fixed-row-70 display-flex-center">
           <span> {{ fileIndex + 1 }}/{{ files.length }} </span>
         </div>
-        <b-button-group>
-          <b-button btn-variant="white" @click="resetFileIndex">
+        <q-btn-group>
+          <q-btn btn-variant="white" @click="resetFileIndex">
             <font-awesome-icon icon="fast-backward" />
-          </b-button>
-          <b-button btn-variant="white" @click="decreaseFileIndex">
+          </q-btn>
+          <q-btn btn-variant="white" @click="decreaseFileIndex">
             <font-awesome-icon icon="backward" />
-          </b-button>
-          <b-button btn-variant="white" @click="setEnableAutoPlay">
+          </q-btn>
+          <q-btn btn-variant="white" @click="setEnableAutoPlay">
             <font-awesome-icon v-if="enableAutoPlay" icon="pause" />
             <font-awesome-icon v-else icon="play" />
-          </b-button>
-          <b-button btn-variant="white" @click="increaseFileIndex">
+          </q-btn>
+          <q-btn btn-variant="white" @click="increaseFileIndex">
             <font-awesome-icon icon="forward" />
-          </b-button>
-          <b-button btn-variant="white" @click="setMaxFileIndex">
+          </q-btn>
+          <q-btn btn-variant="white" @click="setMaxFileIndex">
             <font-awesome-icon icon="fast-forward" />
-          </b-button>
-        </b-button-group>
+          </q-btn>
+        </q-btn-group>
         <div class="fixed-row-70 display-flex-center">
-          <a :href="downloadURL" download>
-            <b-button btn-variant="white">
-              <font-awesome-icon icon="download" />
-            </b-button>
-          </a>
+          <a :href="downloadURL" download>4</a>
         </div>
       </div>
     </div>
@@ -154,6 +153,7 @@ export default {
       lookupTable: Object,
       enableAutoPlay: false,
       interval: undefined,
+      webglMissing: false,
       latestRepresentationEvent: null,
       latestOpacityEvent: null,
       latestColorEvent: null,
@@ -174,6 +174,18 @@ export default {
     },
   },
   methods: {
+    webglAvailable() {
+      try {
+        const canvas = document.createElement('canvas');
+        return !!(
+          (window.WebGL2RenderingContext && canvas.getContext('webgl2'))
+          || canvas.getContext('webgl')
+          || canvas.getContext('experimental-webgl')
+        );
+      } catch (e) {
+        return false;
+      }
+    },
     // set onchange hooks
     representationOnChange(event) {
       this.latestRepresentationEvent = event;
@@ -404,7 +416,22 @@ export default {
   },
   async mounted() {
     // console.log("vtk-component mounted");
+    if (!this.webglAvailable()) {
+      // vtk.js crashes with "Cannot create proxy with a non-object as target
+      // or handler" when no WebGL context can be created - bail out instead.
+      this.webglMissing = true;
+      console.error('WebGL is not available - cannot render VTK plot');
+      return;
+    }
     await this.renderFile(this);
+  },
+  beforeUnmount() {
+    // release the WebGL context so repeated mounts don't exhaust the
+    // browser's context limit (which would make getContext return null)
+    clearInterval(this.interval);
+    if (this.fullScreenRenderer) {
+      this.fullScreenRenderer.delete();
+    }
   },
   beforeCreate() {
     // TODO: Is there a better solution for this?
@@ -488,5 +515,10 @@ div.btn-group > .btn {
 
 .opacity-slider {
   width: 100% !important;
+}
+
+.webgl-missing {
+  padding: 2rem 1rem;
+  color: #ffffff;
 }
 </style>
