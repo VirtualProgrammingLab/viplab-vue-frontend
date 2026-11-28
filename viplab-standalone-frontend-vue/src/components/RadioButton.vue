@@ -18,7 +18,7 @@
         />
         <label
           class="form-check-label custom-control-label"
-          for="rad.identifier + 'RadioDis' + ' ' + index"
+          :for="rad.identifier + 'RadioDis' + ' ' + index"
           >{{ radio.text || radio.value }}</label
         >
       </div>

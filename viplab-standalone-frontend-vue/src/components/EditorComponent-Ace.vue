@@ -1,6 +1,6 @@
 <template>
   <div class="editor-component-ace">
-    <div v-if="isParameter == true">
+    <div v-if="isParameter === true">
       <div class="item-name">{{ editor.metadata.name }}:</div>
     </div>
     <!-- if validation is set to pattern -->
@@ -134,10 +134,7 @@ export default {
   },
   computed: {
     pattern() {
-      if (this.editor.validation === 'pattern') {
-        return true;
-      }
-      return false;
+      return this.editor.validation === 'pattern';
     },
   },
   methods: {
