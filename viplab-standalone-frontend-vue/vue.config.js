@@ -47,9 +47,9 @@ module.exports = {
       Object.assign(definitions[0], {
         __VUE_OPTIONS_API__: 'true',
         __VUE_PROD_DEVTOOLS__: 'false',
-        __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false'
-      })
-      return definitions
+        __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
+      });
+      return definitions;
     });
     if (isProd) {
       config.optimization.minimizer('terser').tap((args) => [{ ...args[0], terserOptions: { compress: false }, exclude: /itk\/PolyDataIOs\/.*.js/ }]);
@@ -130,6 +130,7 @@ module.exports = {
     quasar: {
       importStrategy: 'kebab',
       rtlSupport: false,
+
     },
   },
 

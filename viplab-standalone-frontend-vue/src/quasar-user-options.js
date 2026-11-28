@@ -11,6 +11,6 @@ export default {
     Loading,
   },
   extras: [
-    'bootstrap-icons'
-  ]
+    'bootstrap-icons',
+  ],
 };
