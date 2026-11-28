@@ -1,30 +1,35 @@
 <template>
   <div class="checkbox-component" :key="checkbox.identifier">
     <div class="item-name">{{ checkbox.metadata.name }}:</div>
-    <VForm :rules="`${onlyone ? 'checkboxOneOf|required' : (minone ? 'checkboxMinOne|required' : '')}`" v-slot="{ errors}">
+    <VField v-for="(check, index) in checkbox.options"
+            :name="checkbox.identifier"
+            type="checkbox"
+            :value="check.value"
+            :key="index"
+            v-model="vModel"
+            :rules="`${onlyone ? 'checkboxOneOf|required' : (minone ? 'checkboxMinOne|required' : '')}`"
+            v-slot="{ field, errors}">
       <div
         class="checkbox form-check custom-control custom-checkbox"
-        v-for="(check, index) in checkbox.options"
-        :key="index"
       >
         <input
           type="checkbox"
           class="form-check-input custom-control-input"
           :id="checkbox.identifier + '-' + index"
           :value="check.value"
-          v-model="vModel"
+          v-bind="field"
         />
         <label class="form-check-label custom-control-label" :for="checkbox.identifier + '-' + index">
           {{ check.text || check.value }}
         </label>
       </div>
       <span class="error">{{ errors[0] }}</span>
-    </VForm>
+    </VField>
   </div>
 </template>
 
 <script>
-import { Form, defineRule } from 'vee-validate';
+import { Field, defineRule } from 'vee-validate';
 import { required } from '@vee-validate/rules';
 
 defineRule(
@@ -50,7 +55,7 @@ defineRule('checkboxMinOne', (value) => {
 export default {
   name: 'CheckBox',
   components: {
-    VForm: Form,
+    VField: Field,
   },
   props: {
     item: Object,

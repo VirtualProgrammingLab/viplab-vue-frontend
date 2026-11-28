@@ -1,45 +1,59 @@
 <template>
   <div class="inputfield-component">
     <!-- if validation is set to pattern -->
-    <VForm v-if="pattern" :rules="{required: true, inputFieldRegex: input.pattern}" v-slot="{ errors}">
-      <div v-if="input.metadata.type=='text'">
-          <label class="item-name mr-2" for="input.metadata.name">{{ input.metadata.name }}: </label>
-          <input type="text" class="form-control" id="input.metadata.name" :name="input.metadata.name" :maxlength="input.maxlength" v-model="vModel">
+    <template v-if="pattern" >
+      <div v-if="input.metadata.type==='text'">
+          <label class="item-name mr-2" :for="input.identifier">{{ input.metadata.name }}: </label>
+          <Field type="text" class="form-control" :id="input.identifier"
+                 :name="input.metadata.name" :maxlength="input.maxlength" v-model="vModel"
+                 :rules="{required: true, inputFieldRegex: input.pattern}" v-slot="{field}">
+            <input :id="input.identifier" v-bind="field" />
+          </Field>
       </div>
-      <div v-if="input.metadata.type=='number'">
-          <label class="item-name mr-2" for="input.metadata.name">{{ input.metadata.name }}: </label>
-          <input type="number" class="form-control" id="input.metadata.name" :name="input.metadata.name" :max="input.max" :min="input.min" :step="input.step" v-model="vModel" :state="true">
+      <div v-if="input.metadata.type==='number'">
+          <label class="item-name mr-2" :for="input.identifier">{{ input.metadata.name }}: </label>
+          <Field type="number" class="form-control" :id="input.identifier"
+                 :name="input.metadata.name" :max="input.max" :min="input.min"
+                 :step="input.step" v-model="vModel"
+                 :rules="{required: true, inputFieldRegex: input.pattern}"></Field>
       </div>
-      <span class="error">{{ errors[0] }}</span>
-    </VForm>
+    </template>
     <!-- if validation is set to range -->
-    <VForm v-else-if="range" :rules="{required: true, inputFieldRange:[input.min, input.max]}" v-slot="{ errors}">
-      <div v-if="input.metadata.type=='text'">
-          <label class="item-name mr-2" for="input.metadata.name">{{ input.metadata.name }}: </label>
-          <input type="text" class="form-control" id="input.metadata.name" :name="input.metadata.name" :maxlength="input.maxlength" v-model="vModel">
+    <template v-else-if="range">
+      <div v-if="input.metadata.type==='text'">
+          <label class="item-name mr-2" :for="input.identifier">{{ input.metadata.name }}: </label>
+          <Field type="text" class="form-control" :id="input.identifier"
+                 :name="input.metadata.name" :maxlength="input.maxlength" v-model="vModel"
+                 :rules="{required: true, inputFieldRange:[input.min, input.max]}"></Field>
       </div>
-      <div v-if="input.metadata.type=='number'">
-          <label class="item-name mr-2" for="input.metadata.name">{{ input.metadata.name }}: </label>
-          <input type="number" class="form-control" id="input.metadata.name" :name="input.metadata.name" :max="input.max" :min="input.min" :step="input.step" v-model="vModel" :state="true">
+      <div v-if="input.metadata.type==='number'">
+          <label class="item-name mr-2" :for="input.identifier">{{ input.metadata.name }}: </label>
+          <Field type="number" class="form-control" :id="input.identifier"
+                 :name="input.metadata.name" :max="input.max" :min="input.min"
+                 :step="input.step" v-model="vModel"
+                 :rules="{required: true, inputFieldRange:[input.min, input.max]}"></Field>
       </div>
-      <span class="error">{{ errors[0] }}</span>
-    </VForm>
+      <ErrorMessage :name="input.metadata.name"></ErrorMessage>
+    </template>
     <!-- if validation is set to none -->
-    <div v-else>
-      <div v-if="input.metadata.type=='text'">
-          <label class="item-name mr-2" for="input.metadata.name">{{ input.metadata.name }}: </label>
-          <input type="text" class="form-control" id="input.metadata.name" :name="input.metadata.name" :maxlength="input.maxlength" v-model="vModel">
+    <template v-else>
+      <div v-if="input.metadata.type==='text'">
+          <label class="item-name mr-2" :for="input.identifier">{{ input.metadata.name }}: </label>
+          <Field autocomplete="off" type="text" class="form-control" :id="input.identifier"
+                 :name="input.metadata.name" :maxlength="input.maxlength" v-model="vModel"></Field>
       </div>
-      <div v-if="input.metadata.type=='number'">
-          <label class="item-name mr-2" for="input.metadata.name">{{ input.metadata.name }}: </label>
-          <input type="number" class="form-control" id="input.metadata.name" :name="input.metadata.name" :max="input.max" :min="input.min" :step="input.step" v-model="vModel" :state="true">
+      <div v-if="input.metadata.type==='number'">
+          <label class="item-name mr-2" :for="input.identifier">{{ input.metadata.name }}: </label>
+          <Field autocomplete="off" type="number" class="form-control" :id="input.identifier"
+                 :name="input.metadata.name" :max="input.max" :min="input.min"
+                 :step="input.step" v-model="vModel"></Field>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script>
-import { Form, defineRule } from 'vee-validate';
+import { Field, ErrorMessage, defineRule } from 'vee-validate';
 import { required } from '@vee-validate/rules';
 
 import base64url from 'base64url';
@@ -68,7 +82,8 @@ defineRule('inputFieldRange', (value, [min, max]) => {
 export default {
   name: 'InputField',
   components: {
-    VForm: Form,
+    Field,
+    ErrorMessage,
   },
   props: {
     item: Object,
@@ -93,16 +108,10 @@ export default {
       },
     },
     range() {
-      if (this.input.validation === 'range') {
-        return true;
-      }
-      return false;
+      return this.input.validation === 'range';
     },
     pattern() {
-      if (this.input.validation === 'pattern') {
-        return true;
-      }
-      return false;
+      return this.input.validation === 'pattern';
     },
   },
   data() {
@@ -115,7 +124,4 @@ export default {
 
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
-.error{
-  color: red;
-}
 </style>

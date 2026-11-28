@@ -1,21 +1,33 @@
 <template>
   <div class="togglebutton-component form-item toggle">
     <div class ="item-name">{{toggl.metadata.name}}:</div>
-    <VForm :rules="`${onlyone ? 'toggleOneOf|required' : (minone ? 'toggleMinOne|required' : '')}`" v-slot="{ errors}">
-      <div v-for="(toggle, index) in toggl.options" :key="'toggle'+ ' ' +index">
+    <VField v-for="(toggle, index) in toggl.options"
+            :name="toggl.identifier"
+            type="checkbox"
+            :value="toggle.value"
+            :key="index"
+            v-model="vModel"
+            :rules="`${onlyone ? 'toggleOneOf|required' : (minone ? 'toggleMinOne|required' : '')}`"
+            v-slot="{field, errors, meta}">
+      <div>
         <label>
           <p class="slider-label"> {{ toggle.text || toggle.value }}</p>
-          <input type="checkbox" :value="toggle.value" v-model="vModel">
+          <input
+            :id="toggl.identifier + '-' + index"
+            type="checkbox"
+            v-bind="field"
+            :value="toggle.value"
+          >
           <span class="slider"></span>
         </label>
       </div>
       <span class="error">{{ errors[0] }}</span>
-    </VForm>
+    </VField>
   </div>
 </template>
 
 <script>
-import { Form, defineRule } from 'vee-validate';
+import { Field, defineRule } from 'vee-validate';
 import { required } from '@vee-validate/rules';
 
 defineRule(
@@ -42,7 +54,7 @@ defineRule('toggleMinOne', (value) => {
 export default {
   name: 'ToggleButton',
   components: {
-    VForm: Form,
+    VField: Field,
   },
   props: {
     item: Object,
