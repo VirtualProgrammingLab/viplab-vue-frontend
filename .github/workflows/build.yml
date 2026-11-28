@@ -13,7 +13,7 @@ jobs:
     steps:
       # Checkout the branch that triggered the workflow.
       - name: Checkout
-        uses: actions/checkout@v1
+        uses: actions/checkout@v7
 
       - name: Setup Node
         uses: actions/setup-node@v1
