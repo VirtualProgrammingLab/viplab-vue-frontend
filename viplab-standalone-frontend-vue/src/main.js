@@ -23,16 +23,14 @@ import quasarUserOptions from './quasar-user-options';
 
 // require('vue-tour/dist/vue-tour.css');
 
-// Setup vue-router
+// Create routes for vue-router. The router is created later after loading the config file
 const routes = [
   { path: '/teacher', component: Teacher },
   { path: '/', component: ViPLab },
+  { path: '/:template', component: ViPLab }
 ];
 
-const router = createRouter({
-  history: createWebHistory(),
-  routes,
-});
+
 
 // import createMutationsSharer from "vuex-shared-mutations";
 
@@ -98,7 +96,12 @@ fetch(`${process.env.BASE_URL}static/config.json?/t=currentTimestamp`)
   .then((config) => {
     const app = createApp(App);
     app.config.globalProperties.$config = config;
-    //
+
+    const router = createRouter({
+      history: createWebHistory(config.hasOwnProperty('ROUTER_BASE') ? config.ROUTER_BASE : ''),
+      routes
+    });
+
     app.use(store)
       .use(router)
       .component('font-awesome-icon', FontAwesomeIcon)
