@@ -44,7 +44,7 @@
     "vue-blockui": "^1.1.7",
     "vue-easy-dnd": "^2.2.2",
     "vue-prism-editor": "^2.0.0-alpha.2",
-    "vue-router": "^4.6.5",
+    "vue-router": "^5.5.1",
     "vue-slider-component": "^4.1.0-beta.7",
     "vue-sticky-directive": "0.0.10",
     "vue-sticky-element": "^1.7.0",
